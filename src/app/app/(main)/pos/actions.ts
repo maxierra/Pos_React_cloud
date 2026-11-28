@@ -19,6 +19,14 @@ type CheckoutItem = {
 
 type QuickStockUpdateInput = { productId: string; stock: number };
 
+export type CartStockConflict = {
+  productId: string;
+  name: string;
+  requested: number;
+  available: number;
+  soldByWeight: boolean;
+};
+
 type AppliedPromotion = {
   ruleId: string;
   name: string;
@@ -89,6 +97,82 @@ function normalizePhoneDigits(phone: string): string {
 function getActiveBusinessId(cookieStore: Awaited<ReturnType<typeof cookies>>) {
   return cookieStore.get("active_business_id")?.value ?? null;
 }
+
+async function findCartStockConflicts(
+  supabase: PosSupabaseClient,
+  businessId: string,
+  items: Array<Pick<CheckoutItem, "product_id" | "quantity" | "name">>
+): Promise<CartStockConflict[]> {
+  const requestedByProduct = new Map<string, { quantity: number; fallbackName: string }>();
+  for (const item of items) {
+    if (!item.product_id) continue;
+    const quantity = Number(item.quantity);
+    if (!Number.isFinite(quantity) || quantity <= 0) continue;
+    const current = requestedByProduct.get(item.product_id);
+    requestedByProduct.set(item.product_id, {
+      quantity: (current?.quantity ?? 0) + quantity,
+      fallbackName: current?.fallbackName ?? item.name,
+    });
+  }
+
+  const productIds = [...requestedByProduct.keys()];
+  if (productIds.length === 0) return [];
+
+  const { data, error } = await supabase
+    .from("products")
+    .select("id,name,sold_by_weight,stock,stock_decimal")
+    .eq("business_id", businessId)
+    .eq("active", true)
+    .in("id", productIds);
+  if (error) throw new Error(error.message);
+
+  const productsById = new Map((data ?? []).map((product) => [String(product.id), product]));
+  const conflicts: CartStockConflict[] = [];
+  for (const [productId, requestedEntry] of requestedByProduct) {
+    const product = productsById.get(productId);
+    const soldByWeight = Boolean(product?.sold_by_weight);
+    const available = product
+      ? Math.max(0, Number(soldByWeight ? product.stock_decimal : product.stock) || 0)
+      : 0;
+    const requested = requestedEntry.quantity;
+    if (!product || requested > available + 0.000001) {
+      conflicts.push({
+        productId,
+        name: String(product?.name ?? requestedEntry.fallbackName ?? "Producto"),
+        requested,
+        available,
+        soldByWeight,
+      });
+    }
+  }
+  return conflicts;
+}
+
+async function validateCartStockImpl(input: {
+  items: Array<Pick<CheckoutItem, "product_id" | "quantity" | "name">>;
+}) {
+  const businessId = getActiveBusinessId(await cookies());
+  if (!businessId) throw new Error("missing_active_business_id");
+  if (!input.items?.length) return { ok: true as const, conflicts: [] as CartStockConflict[] };
+
+  const supabase = await createClient();
+  const { data: userData, error: userError } = await supabase.auth.getUser();
+  if (userError || !userData.user) throw new Error("unauthorized");
+  const { data: membership, error: membershipError } = await supabase
+    .from("memberships")
+    .select("user_id")
+    .eq("user_id", userData.user.id)
+    .eq("business_id", businessId)
+    .is("deleted_at", null)
+    .maybeSingle();
+  if (membershipError) throw new Error(membershipError.message);
+  if (!membership) throw new Error("not_authorized");
+
+  const conflicts = await findCartStockConflicts(supabase, businessId, input.items);
+  return { ok: conflicts.length === 0, conflicts };
+}
+
+export const validateCartStock = createMonitoredAction(validateCartStockImpl, "pos/validateCartStock");
 
 async function quickUpdateProductStockImpl(input: QuickStockUpdateInput) {
   const businessId = getActiveBusinessId(await cookies());
@@ -448,6 +532,14 @@ async function checkoutSaleImpl(input: {
   });
 
   if (error) {
+    if (error.message.includes("insufficient_stock")) {
+      const conflicts = await findCartStockConflicts(supabase, businessId, items);
+      return {
+        success: false as const,
+        reason: "insufficient_stock" as const,
+        conflicts,
+      };
+    }
     throw new Error(error.message);
   }
 
@@ -535,6 +627,7 @@ async function checkoutSaleImpl(input: {
   }
 
   return {
+    success: true as const,
     saleId,
     fiscal,
     documentOutputMode:

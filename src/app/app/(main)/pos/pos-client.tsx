@@ -7,8 +7,8 @@ import { toast } from "sonner";
 import { shouldCelebrateOnboardingAfterSale } from "@/app/app/(main)/onboarding/actions";
 import { ONBOARDING_GUIDE_TOTAL_STEPS } from "@/app/app/(main)/onboarding/onboarding-guide-constants";
 import { OnboardingSpotlight } from "@/app/app/(main)/onboarding/onboarding-spotlight";
-import { checkoutSale, closeServiceOrder, getTodayDeliveryOrders, quickUpdateProductStock, saveServiceOrder, updateTableOrderStatus, updateDeliveryOrderStatus } from "@/app/app/(main)/pos/actions";
-import type { TodayDeliveryOrderRow } from "@/app/app/(main)/pos/actions";
+import { checkoutSale, closeServiceOrder, getTodayDeliveryOrders, quickUpdateProductStock, saveServiceOrder, updateTableOrderStatus, updateDeliveryOrderStatus, validateCartStock } from "@/app/app/(main)/pos/actions";
+import type { CartStockConflict, TodayDeliveryOrderRow } from "@/app/app/(main)/pos/actions";
 import { CartPanel } from "@/app/app/(main)/pos/components/CartPanel";
 import { POSLayout } from "@/app/app/(main)/pos/components/POSLayout";
 import { SalonView } from "@/app/app/(main)/pos/components/SalonView";
@@ -240,6 +240,37 @@ export function PosClient({
         next[productId] = remaining;
       }
       return next;
+    });
+  }, [effectiveProducts]);
+  const applyStockConflictsToCart = React.useCallback((conflicts: CartStockConflict[]) => {
+    setStockOverrides((current) => {
+      const next = { ...current };
+      for (const conflict of conflicts) next[conflict.productId] = conflict.available;
+      return next;
+    });
+    setPaymentOpen(false);
+
+    const firstConflict = conflicts[0];
+    const conflictedProduct = firstConflict
+      ? effectiveProducts.find((product) => product.id === firstConflict.productId)
+      : null;
+    if (firstConflict && conflictedProduct) {
+      setStockRequest({
+        product: firstConflict.soldByWeight
+          ? { ...conflictedProduct, stock_decimal: firstConflict.available }
+          : { ...conflictedProduct, stock: firstConflict.available },
+        requestedQuantity: firstConflict.requested,
+      });
+    }
+
+    const details = conflicts
+      .slice(0, 3)
+      .map((conflict) => `${conflict.name}: pediste ${conflict.requested}, quedan ${conflict.available}`)
+      .join(" · ");
+    const extra = conflicts.length > 3 ? ` · y ${conflicts.length - 3} producto(s) más` : "";
+    toast.warning("El stock cambió en otra caja", {
+      description: `${details}${extra}. El pedido sigue en el carrito. Podés actualizar el stock ahora o corregir la cantidad.`,
+      duration: 9000,
     });
   }, [effectiveProducts]);
   const focusScannerAfterSale = React.useCallback(() => {
@@ -1093,6 +1124,19 @@ export function PosClient({
       startTransition(() => {
         (async () => {
           try {
+            const stockCheck = await validateCartStock({
+              items: cart.items.map((item) => ({
+                product_id: item.product_id,
+                name: item.name,
+                quantity: item.quantity,
+              })),
+            });
+            if (!stockCheck.ok) {
+              if (printWin && !printWin.closed) printWin.close();
+              applyStockConflictsToCart(stockCheck.conflicts);
+              return;
+            }
+
             const paymentDetailsWithCash =
               p.cash_received != null
                 ? {
@@ -1115,6 +1159,11 @@ export function PosClient({
                 unit_price: it.unit_price,
               })),
             });
+            if (!res.success) {
+              if (printWin && !printWin.closed) printWin.close();
+              applyStockConflictsToCart(res.conflicts);
+              return;
+            }
 
             if (activeOrderId && (serviceMode === "delivery" || serviceMode === "tables")) {
               await closeServiceOrder({ id: activeOrderId });
@@ -1266,6 +1315,7 @@ export function PosClient({
     },
     [
       activeOrderId,
+      applyStockConflictsToCart,
       business,
       cart,
       closePayment,
