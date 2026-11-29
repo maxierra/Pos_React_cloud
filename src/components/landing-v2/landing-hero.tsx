@@ -1,6 +1,6 @@
-import { landingConfig, whatsappUrl } from "@/lib/landing-config";
-import { Download, KeyRound, MessageCircle, MonitorCheck, PlayCircle, ShieldCheck, UserRound } from "lucide-react";
-import { TrackedLink } from "./tracked-link";
+import { landingConfig } from "@/lib/landing-config";
+import { Download, KeyRound, MonitorCheck, PlayCircle, ShieldCheck, UserRound } from "lucide-react";
+import { TicketAnimation } from "./ticket-animation";
 
 export function LandingHero() {
   return (
@@ -12,7 +12,7 @@ export function LandingHero() {
           <p className="lp-lead">Vendé, controlá stock, cerrá la caja y facturá con ARCA desde una sola pantalla. Descargá la demo, probala en tu comercio y decidí sin apuro.</p>
           <div className="lp-actions">
             <a className="lp-button lp-download-button lp-download-primary" href={landingConfig.demoUrl("hero")}><Download aria-hidden="true" /><span><small>Instalador para Windows</small>Descargar demo gratis</span></a>
-            <TrackedLink className="lp-button lp-purchase-button" href={whatsappUrl("Hola, quiero adquirir Tienda360 por $50.000 y coordinar la instalación online.")} target="_blank" rel="noopener noreferrer" event="whatsapp_clicked" location="hero_purchase"><MessageCircle aria-hidden="true" />Quiero adquirirlo</TrackedLink>
+            <a className="lp-button lp-purchase-meli" href={landingConfig.marketplaceUrl} target="_blank" rel="noopener noreferrer">Aprovechá la oferta</a>
           </div>
           <div className="lp-demo-credentials" aria-label="Credenciales para ingresar a la demo">
             <div className="lp-demo-credentials-title"><KeyRound aria-hidden="true" /><span><strong>Datos para ingresar a la demo</strong><small>Guardalos: los vas a necesitar al abrir el sistema</small></span></div>
@@ -25,6 +25,9 @@ export function LandingHero() {
           <div className="lp-video-browser"><span></span><span></span><span></span><b>Conocé Tienda360 en funcionamiento</b></div>
           <div className="lp-hero-video"><iframe src="https://www.youtube-nocookie.com/embed/eBtBLsHQrRc?rel=0" title="Presentación de Tienda360 para Windows" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" /></div>
           <p><PlayCircle aria-hidden="true" /> Mirá cómo funciona antes de instalarlo</p>
+          <div className="lp-hero-ticket-wrap">
+            <TicketAnimation />
+          </div>
         </div>
       </div>
     </section>

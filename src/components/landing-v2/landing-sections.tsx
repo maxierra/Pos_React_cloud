@@ -1,5 +1,6 @@
-import { whatsappUrl } from "@/lib/landing-config";
-import { MessageCircle } from "lucide-react";
+import { landingConfig, whatsappUrl } from "@/lib/landing-config";
+import { MessageCircle, Tag } from "lucide-react";
+import Image from "next/image";
 import { SavingsCalculator } from "./savings-calculator";
 import { TrackedLink } from "./tracked-link";
 
@@ -25,6 +26,67 @@ export function SupportSection() {
   return <section className="lp-section lp-support"><div className="lp-wrap lp-split"><div><p className="lp-kicker">Personas del otro lado</p><h2>¿Nunca usaste un sistema así? Te acompañamos</h2><p className="lp-lead-small">Si no tenés experiencia o te da miedo que sea difícil, es normal. No tenés que aprenderlo solo ni de un día para el otro.</p><TrackedLink className="lp-button lp-button-outline" href={whatsappUrl("Hola, necesito ayuda para empezar con Tienda360.")} target="_blank" rel="noopener noreferrer" event="whatsapp_clicked" location="support">Hablar con soporte</TrackedLink></div><ul className="lp-support-list"><li>Soporte técnico por WhatsApp de lunes a viernes de 9 a 18 h</li><li>Te ayudamos de forma remota si algo no te sale</li><li>Instalamos, configuramos y te capacitamos con tu comercio en marcha</li><li>Empezás con lo mínimo: productos precargados y Carga Rápida</li><li>Videos tutoriales paso a paso para repasar cuando quieras</li></ul></div></section>;
 }
 
+const commerceTypes = [
+  {
+    label: "Kiosco",
+    img: "/clientes/WhatsApp%20Image%202026-09-15%20at%2011.09.44.jpeg",
+    desc: "Cobrá rápido, escaneá y registrá cada venta al instante.",
+  },
+  {
+    label: "Almacén",
+    img: "/clientes/WhatsApp%20Image%202026-09-15%20at%2012.20.33.jpeg",
+    desc: "Stock bajo control, reportes de caja y facturación ARCA.",
+  },
+  {
+    label: "Minimercado",
+    img: "/clientes/WhatsApp%20Image%202026-09-15%20at%2012.20.32.jpeg",
+    desc: "Múltiples cajeros, control de inventario y carga masiva.",
+  },
+] as const;
+
+export function CommerceTypesSection() {
+  return (
+    <section className="lp-section lp-dark lp-commerce-types" id="rubros">
+      <div className="lp-wrap">
+        <div className="lp-heading lp-center">
+          <p className="lp-kicker">Tu rubro, nuestro sistema</p>
+          <h2>Para kioscos, almacenes, minimercados y más</h2>
+          <p>Tienda360 se adapta al día a día de tu comercio, sin configuraciones raras ni tecnicismos.</p>
+        </div>
+        <div className="lp-commerce-banner">
+          <Image
+            src="/Comercios%20para%20cada%20rubro.png"
+            alt="Tienda360 para kioscos, almacenes, minimercados, autoservicios, dietéticas, pet shops, ferreterías y más"
+            width={2048}
+            height={768}
+            sizes="100vw"
+            priority={false}
+          />
+        </div>
+        <div className="lp-commerce-types-grid">
+          {commerceTypes.map(({ label, img, desc }) => (
+            <div key={label} className="lp-commerce-type-card">
+              <div className="lp-commerce-type-img">
+                <Image src={img} alt={`${label} con Tienda360`} fill sizes="(max-width: 700px) calc(100vw - 28px), 380px" style={{ objectFit: "cover" }} />
+                <div className="lp-commerce-type-overlay">
+                  <span>{label}</span>
+                  <p>{desc}</p>
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+        <div className="lp-center" style={{ marginTop: 36 }}>
+          <a href="/etiquetas" className="lp-etiquetas-cta">
+            <Tag aria-hidden="true" />
+            Imprimí etiquetas de góndola gratis →
+          </a>
+        </div>
+      </div>
+    </section>
+  );
+}
+
 export function PricingSection() {
-  return <section className="lp-section lp-pricing" id="precio"><div className="lp-wrap lp-price-grid"><div><p className="lp-kicker">Licencia definitiva</p><h2>Un pago, sin sorpresas todos los meses</h2><SavingsCalculator /></div><article className="lp-price-card"><p>Tienda360 para Windows</p><div><strong>$50.000</strong><span>pago único</span></div><ul><li>Licencia definitiva</li><li>Instalación y configuración online</li><li>Capacitación para empezar</li><li>Soporte remoto y actualizaciones</li></ul><TrackedLink className="lp-button lp-button-whatsapp" href={whatsappUrl("Hola, quiero adquirir Tienda360 por $50.000 y coordinar la instalación online.")} target="_blank" rel="noopener noreferrer" event="whatsapp_clicked" location="price_purchase"><MessageCircle aria-hidden="true" />Coordinar compra por WhatsApp</TrackedLink><small>Te contactamos para coordinar el pago y la instalación.</small></article></div></section>;
+  return <section className="lp-section lp-pricing" id="precio"><div className="lp-wrap lp-price-grid"><div><p className="lp-kicker">Licencia definitiva</p><h2>Un pago, sin sorpresas todos los meses</h2><SavingsCalculator /></div><article className="lp-price-card"><p>Tienda360 para Windows</p><div><strong>$50.000</strong><span>pago único</span></div><ul><li>Licencia definitiva</li><li>Instalación y configuración online</li><li>Capacitación para empezar</li><li>Soporte remoto y actualizaciones</li></ul><a className="lp-button lp-purchase-meli" href={landingConfig.marketplaceUrl} target="_blank" rel="noopener noreferrer"><MessageCircle aria-hidden="true" />Aprovechá la oferta</a><small>Compra protegida por Mercado Libre.</small></article></div></section>;
 }
