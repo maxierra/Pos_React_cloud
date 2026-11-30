@@ -35,7 +35,11 @@ export default async function ComprarSkuPage({ params, searchParams }: Props) {
       <main className="mx-auto max-w-lg px-4 py-10">
         <h1 className="text-2xl font-bold tracking-tight text-slate-900">Completá tu compra</h1>
         <p className="mt-2 text-sm text-slate-600">
-          {localInstallation ? "Pagás con Mercado Pago y después coordinamos entrega, instalación y capacitación gratis en CABA o AMBA." : "Pagás con Mercado Pago y enviamos el combo gratis al interior del país."}
+          {!product.includes_hardware
+            ? "Primero completás tus datos. Después pagás de forma segura con Mercado Pago y la descarga se habilita cuando se acredita."
+            : localInstallation
+              ? "Pagás con Mercado Pago y después coordinamos entrega, instalación y capacitación gratis en CABA o AMBA."
+              : "Pagás con Mercado Pago y enviamos el combo gratis al interior del país."}
         </p>
         <div className="mt-8 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
           <ComprarForm product={product} deliveryType={localInstallation ? "local_installation" : "shipping"} />

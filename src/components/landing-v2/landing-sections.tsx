@@ -1,7 +1,6 @@
-import { landingConfig, whatsappUrl } from "@/lib/landing-config";
-import { MessageCircle, Tag } from "lucide-react";
+import { whatsappUrl } from "@/lib/landing-config";
+import { Tag } from "lucide-react";
 import Image from "next/image";
-import { SavingsCalculator } from "./savings-calculator";
 import { TrackedLink } from "./tracked-link";
 
 const benefits = [
@@ -10,7 +9,7 @@ const benefits = [
   ["03", "El stock se ordena solo", "Cada venta descuenta del inventario. Sabés qué reponer antes de quedarte sin nada."],
   ["04", "La caja cierra clara", "Ingresos, egresos y movimientos del día en un mismo lugar, con reportes de ventas y costos."],
   ["05", "Facturás en regla", "Facturación electrónica ARCA integrada y cobros con QR desde el mismo sistema."],
-  ["06", "Funciona con tu equipo", "Compatible con lectores de códigos y balanzas habituales. El hardware se compra por separado."],
+  ["06", "Funciona con tu equipo", "Compatible con lectores de códigos y balanzas habituales. El combo inicial incluye lector e impresora."],
 ] as const;
 
 export function BenefitsSection() {
@@ -85,8 +84,4 @@ export function CommerceTypesSection() {
       </div>
     </section>
   );
-}
-
-export function PricingSection() {
-  return <section className="lp-section lp-pricing" id="precio"><div className="lp-wrap lp-price-grid"><div><p className="lp-kicker">Licencia definitiva</p><h2>Un pago, sin sorpresas todos los meses</h2><SavingsCalculator /></div><article className="lp-price-card"><p>Tienda360 para Windows</p><div><strong>$50.000</strong><span>pago único</span></div><ul><li>Licencia definitiva</li><li>Instalación y configuración online</li><li>Capacitación para empezar</li><li>Soporte remoto y actualizaciones</li></ul><a className="lp-button lp-purchase-meli" href={landingConfig.marketplaceUrl} target="_blank" rel="noopener noreferrer"><MessageCircle aria-hidden="true" />Aprovechá la oferta</a><small>Compra protegida por Mercado Libre.</small></article></div></section>;
 }

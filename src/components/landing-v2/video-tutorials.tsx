@@ -31,7 +31,7 @@ export function VideoTutorials() {
           </article>
         ))}
       </div>
-      <div className="lp-center"><button className="lp-button lp-button-outline" type="button" onClick={() => setExpanded((value) => !value)} aria-expanded={expanded}>{expanded ? "Ver menos tutoriales ↑" : "Ver los 10 tutoriales ↓"}</button></div>
+      <div className="lp-center"><button className="lp-button lp-button-outline" type="button" onClick={() => setExpanded((value) => !value)} aria-expanded={expanded}>{expanded ? "Ver menos tutoriales ↑" : `Ver los ${tutorials.length} tutoriales ↓`}</button></div>
     </>
   );
 }

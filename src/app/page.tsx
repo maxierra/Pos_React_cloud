@@ -1,5 +1,8 @@
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 import { LandingPage } from "@/components/landing-v2/landing-page";
+import { canDownloadWindowsDemo } from "@/lib/landing-config";
+import { getStoreProducts } from "@/lib/store-products";
 
 export const metadata: Metadata = {
   title: "Tienda360 — Punto de venta para tu comercio",
@@ -21,7 +24,11 @@ export const metadata: Metadata = {
   },
 };
 
-export default function Home() {
+export default async function Home() {
+  const canDownloadDemo = canDownloadWindowsDemo(await headers());
+  const products = await getStoreProducts();
+  const software = products.find(({ sku }) => sku === "software_lifetime");
+  const combo = products.find(({ sku }) => sku === "combo_essential");
   const jsonLd = {
     "@context": "https://schema.org",
     "@type": "SoftwareApplication",
@@ -29,7 +36,7 @@ export default function Home() {
     applicationCategory: "BusinessApplication",
     operatingSystem: "Windows 10, Windows 11",
     description: "Punto de venta para comercios argentinos con ventas, stock, caja y facturación electrónica ARCA.",
-    offers: { "@type": "Offer", price: "50000", priceCurrency: "ARS" },
+    offers: software && { "@type": "Offer", price: software.price_ars, priceCurrency: "ARS" },
   };
-  return <><script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} /><LandingPage /></>;
+  return <><script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} /><LandingPage softwarePrice={software?.price_ars} comboPrice={combo?.price_ars} canDownloadDemo={canDownloadDemo} /></>;
 }

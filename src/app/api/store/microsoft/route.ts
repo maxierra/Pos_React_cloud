@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
 
+import { canDownloadWindowsDemo } from "@/lib/landing-config";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";
@@ -87,6 +88,10 @@ async function recordClick(request: NextRequest) {
 }
 
 export async function GET(request: NextRequest) {
+  if (!canDownloadWindowsDemo(request.headers)) {
+    return NextResponse.redirect(new URL("/#demo", request.url));
+  }
+
   const location = await recordClick(request);
 
   return NextResponse.redirect(`${MICROSOFT_INSTALLER_URL}&cid=tienda360_landing_${location}`, { status: 307 });
