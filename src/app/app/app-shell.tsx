@@ -131,7 +131,7 @@ type Props = {
 };
 
 type OperationalSummary = {
-  revenueToday: number;
+  revenueToday?: number;
   ticketsToday: number;
   activeProducts: number;
   lowStock: number;
@@ -613,9 +613,9 @@ export function AppShell({ children, business, user, cash, access, plan }: Props
               </div>
               {!headerCollapsed ? (
                 <div className="hidden min-w-0 flex-1 items-center gap-1.5 overflow-x-auto [scrollbar-width:none] lg:flex [&::-webkit-scrollbar]:hidden">
-                  <div className="flex shrink-0 items-center gap-2 rounded-lg border border-emerald-300/30 bg-emerald-500/20 px-2.5 py-1.5 shadow-inner"><TrendingUp className="size-4 text-emerald-200" /><div><div className="text-[8px] text-emerald-100/70">Ventas hoy</div><div className="text-xs font-extrabold">{operationalSummary ? operationalMoney.format(operationalSummary.revenueToday) : "—"}</div></div></div>
+                  {access?.role === "owner" && (<div className="flex shrink-0 items-center gap-2 rounded-lg border border-emerald-300/30 bg-emerald-500/20 px-2.5 py-1.5 shadow-inner"><TrendingUp className="size-4 text-emerald-200" /><div><div className="text-[8px] text-emerald-100/70">Ventas hoy</div><div className="text-xs font-extrabold">{operationalSummary?.revenueToday != null ? operationalMoney.format(operationalSummary.revenueToday) : "—"}</div></div></div>)}
                   <div className="flex shrink-0 items-center gap-2 rounded-lg border border-cyan-300/25 bg-cyan-400/15 px-2.5 py-1.5"><Receipt className="size-4 text-cyan-200" /><div><div className="text-[8px] text-cyan-100/70">Tickets</div><div className="text-xs font-extrabold">{operationalSummary?.ticketsToday ?? "—"}</div></div></div>
-                  <div className="flex shrink-0 items-center gap-2 rounded-lg border border-indigo-200/25 bg-indigo-300/15 px-2.5 py-1.5"><BarChart3 className="size-4 text-indigo-100" /><div><div className="text-[8px] text-indigo-100/70">Ticket prom.</div><div className="text-xs font-extrabold">{operationalSummary && operationalSummary.ticketsToday ? operationalMoney.format(operationalSummary.revenueToday / operationalSummary.ticketsToday) : "$ 0"}</div></div></div>
+                  {access?.role === "owner" && (<div className="flex shrink-0 items-center gap-2 rounded-lg border border-indigo-200/25 bg-indigo-300/15 px-2.5 py-1.5"><BarChart3 className="size-4 text-indigo-100" /><div><div className="text-[8px] text-indigo-100/70">Ticket prom.</div><div className="text-xs font-extrabold">{operationalSummary?.revenueToday != null && operationalSummary.ticketsToday ? operationalMoney.format(operationalSummary.revenueToday / operationalSummary.ticketsToday) : "$ 0"}</div></div></div>)}
                   <div className="flex shrink-0 items-center gap-2 rounded-lg border border-violet-200/25 bg-violet-300/15 px-2.5 py-1.5"><PackageCheck className="size-4 text-violet-100" /><div><div className="text-[8px] text-violet-100/70">Productos</div><div className="text-xs font-extrabold">{operationalSummary?.activeProducts ?? "—"}</div></div></div>
                   <div className="hidden shrink-0 items-center gap-2 rounded-lg border border-amber-200/25 bg-amber-400/15 px-2.5 py-1.5 2xl:flex"><AlertTriangle className="size-4 text-amber-200" /><div><div className="text-[8px] text-amber-100/70">Stock bajo</div><div className="text-xs font-extrabold">{operationalSummary?.lowStock ?? "—"}</div></div></div>
                   <div className="hidden shrink-0 items-center gap-2 rounded-lg border border-fuchsia-200/25 bg-fuchsia-400/15 px-2.5 py-1.5 2xl:flex"><CalendarClock className="size-4 text-fuchsia-200" /><div><div className="text-[8px] text-fuchsia-100/70">Vencimientos</div><div className="text-xs font-extrabold">{operationalSummary?.expiring ?? "—"}</div></div></div>

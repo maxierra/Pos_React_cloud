@@ -16,13 +16,26 @@ export async function GET() {
   if (!businessId) return Response.json({ error: "missing_business" }, { status: 400 });
 
   const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return Response.json({ error: "unauthorized" }, { status: 401 });
+
+  const { data: membership } = await supabase
+    .from("memberships")
+    .select("role")
+    .eq("business_id", businessId)
+    .eq("user_id", user.id)
+    .is("deleted_at", null)
+    .maybeSingle();
+  if (!membership) return Response.json({ error: "forbidden" }, { status: 403 });
+
+  const canViewRevenue = membership.role === "owner";
   const { ymd, startIso, endExclusiveIso } = getArgentinaDayRangeUtcIso();
   const expirationLimit = nextArgentinaDateYmd(ymd, 30);
+  const salesTable = supabase.from("sales");
+  const salesQuery = canViewRevenue ? salesTable.select("total,status") : salesTable.select("status");
 
   const [{ data: sales }, { data: products }] = await Promise.all([
-    supabase
-      .from("sales")
-      .select("total,status")
+    salesQuery
       .eq("business_id", businessId)
       .gte("created_at", startIso)
       .lt("created_at", endExclusiveIso),
@@ -50,7 +63,9 @@ export async function GET() {
 
   return Response.json(
     {
-      revenueToday: paidSales.reduce((total, sale) => total + numberValue(sale.total), 0),
+      ...(canViewRevenue && {
+        revenueToday: paidSales.reduce((total, sale) => total + numberValue("total" in sale ? sale.total : 0), 0),
+      }),
       ticketsToday: paidSales.length,
       activeProducts: activeProducts.length,
       lowStock,
