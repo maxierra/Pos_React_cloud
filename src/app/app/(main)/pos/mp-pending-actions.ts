@@ -3,6 +3,7 @@
 import { randomUUID } from "crypto";
 
 import { createMonitoredAction } from "@/lib/action-wrapper";
+import { readFiscalTaxDetails } from "@/features/billing/types";
 import { emitFiscalVoucherForRecordedSale } from "@/lib/fiscal-sale-sync";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
@@ -109,7 +110,7 @@ async function getMercadoPagoPosCheckoutStatusImpl(externalReference: string) {
     const saleId = String(row.sale_id);
     const { data: fiscalVoucher } = await supabase
       .from("fiscal_vouchers")
-      .select("voucher_type,pos_number,voucher_number,cae,cae_expires_at,qr_payload,status")
+      .select("voucher_type,pos_number,voucher_number,cae,cae_expires_at,qr_payload,status,afip_result,total")
       .eq("sale_id", saleId)
       .eq("status", "approved")
       .order("created_at", { ascending: false })
@@ -135,6 +136,8 @@ async function getMercadoPagoPosCheckoutStatusImpl(externalReference: string) {
               caeExpiresAt: String(
                 (fiscalVoucher as { cae_expires_at?: string | null }).cae_expires_at ?? ""
               ),
+              fiscalTaxDetails: readFiscalTaxDetails(Number(fiscalVoucher.voucher_type), fiscalVoucher.afip_result),
+              total: Number(fiscalVoucher.total),
               qrPayload: String(
                 (fiscalVoucher as { qr_payload?: string | null }).qr_payload ?? ""
               ),

@@ -5,6 +5,7 @@
 printer-agent/node_modules
 services/fiscal-api/node_modules
 services/fiscal-api/dist
+.arca-tickets/
 /.pnp
 .pnp.*
 .yarn/*

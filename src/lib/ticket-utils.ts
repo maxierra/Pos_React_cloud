@@ -1,5 +1,6 @@
 "use client";
 
+import { fiscalVatRateLabels, type FiscalTaxDetails } from "@/features/billing/types";
 import * as React from "react";
 import QRCode from "react-qr-code";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -45,6 +46,7 @@ export type TicketData = {
     cae: string;
     caeExpiresAt: string;
     qrPayload: string;
+    fiscalTaxDetails?: FiscalTaxDetails;
   };
   closureData?: {
     openedAt: string;
@@ -110,6 +112,34 @@ const PLAIN_SEP = "----------------";
  * Ticket en texto plano con saltos `\n` (RawBT, TSV, etc.).
  * Incluye ventas con ítems; otros `kind` generan un resumen mínimo.
  */
+function fiscalTaxDetailsLines(taxes: FiscalTaxDetails) {
+  const format = (amount: number) => amount.toLocaleString("es-AR", { style: "currency", currency: "ARS" });
+  if (taxes.kind === "itemized") {
+    return [
+      `Neto gravado: ${format(taxes.net)}`,
+      ...taxes.rates.map((rate) =>
+        `IVA ${fiscalVatRateLabels[rate.Id] ?? "(cód. " + rate.Id + ")"}: ${format(rate.Importe)}`
+      ),
+      `Total IVA: ${format(taxes.vat)}`,
+      ...(taxes.exempt > 0 ? [`Exento: ${format(taxes.exempt)}`] : []),
+      ...(taxes.nonTaxable > 0 ? [`No gravado: ${format(taxes.nonTaxable)}`] : []),
+      ...(taxes.otherTaxes > 0 ? [`Otros tributos: ${format(taxes.otherTaxes)}`] : []),
+    ];
+  }
+  return [
+    "Régimen de Transparencia Fiscal al Consumidor (Ley 27.743)",
+    `IVA Contenido: ${format(taxes.vat)}`,
+    `Otros Impuestos Nacionales Indirectos: ${format(taxes.otherNationalTaxes)}`,
+  ];
+}
+
+export function renderFiscalTaxDetails(taxes?: FiscalTaxDetails) {
+  if (!taxes) return "";
+  return `<div style="text-align:left;font-size:11px;line-height:1.4;margin:8px 0">
+    ${fiscalTaxDetailsLines(taxes).map((line) => `<div>${escapeHtml(line)}</div>`).join("")}
+  </div>`;
+}
+
 export function formatSaleTicketPlainText(data: TicketData): string {
   const {
     business,
@@ -207,6 +237,10 @@ export function formatSaleTicketPlainText(data: TicketData): string {
   }
   if (data.fiscal) {
     lines.push(PLAIN_SEP);
+    if (data.fiscal.fiscalTaxDetails) {
+      lines.push(...fiscalTaxDetailsLines(data.fiscal.fiscalTaxDetails));
+      lines.push(PLAIN_SEP);
+    }
     lines.push(data.fiscal.voucherTypeLabel);
     lines.push(`PtoVta: ${data.fiscal.posNumber}  Comp: ${data.fiscal.voucherNumber}`);
     lines.push(`CAE: ${data.fiscal.cae}`);
@@ -407,6 +441,7 @@ export function generateTicketHtml(data: TicketData) {
         fiscal
           ? `
       <div style="border-top:1px dashed #000;margin:8px 0;"></div>
+      ${renderFiscalTaxDetails(fiscal.fiscalTaxDetails)}
       <div style="text-align:center;font-size:11px;line-height:1.4;">
         <div style="font-weight:bold;">${escapeHtml(fiscal.voucherTypeLabel)}</div>
         <div>PtoVta: ${fiscal.posNumber} · Comp: ${String(fiscal.voucherNumber).padStart(8, "0")}</div>

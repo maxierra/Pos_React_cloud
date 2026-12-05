@@ -8,7 +8,7 @@ function sanitizeSheetName(name: string): string {
   return base;
 }
 
-function createStyledWorksheet(data: any[]): XLSX.WorkSheet {
+function createStyledWorksheet(data: any[], wrapColumns: readonly string[] = []): XLSX.WorkSheet {
   const worksheet = XLSX.utils.json_to_sheet(data, { cellDates: true });
 
   const keys = Object.keys(data[0] ?? {});
@@ -116,7 +116,24 @@ function createStyledWorksheet(data: any[]): XLSX.WorkSheet {
     }
   }
 
-  (worksheet as any)["!rows"] = [{ hpt: 22 }];
+  const rowStyles: XLSX.RowInfo[] = [{ hpt: 22 }];
+  if (wrapColumns.length) {
+    const columns = worksheet["!cols"] ?? [];
+    const wrapped = keys.flatMap((key, index) =>
+      wrapColumns.includes(key) ? [{ key, width: Math.max(10, (columns[index]?.wch ?? 50) - 8) }] : []
+    );
+    data.forEach((row, index) => {
+      const lines = wrapped.reduce((max, { key, width }) => {
+        const count = String(row[key] ?? "").split(/\r?\n/).reduce(
+          (total, line) => total + Math.max(1, Math.ceil(line.length / width)),
+          0
+        );
+        return Math.max(max, count);
+      }, 1);
+      if (lines > 1) rowStyles[index + 1] = { hpt: Math.min(409, lines * 14 + 5) };
+    });
+  }
+  worksheet["!rows"] = rowStyles;
   return worksheet;
 }
 
@@ -155,7 +172,7 @@ export function exportToExcel(data: any[], filename: string) {
   writeWorkbookDownload(workbook, filename);
 }
 
-export type StyledSheetInput = { name: string; data: any[] };
+export type StyledSheetInput = { name: string; data: any[]; wrapColumns?: readonly string[] };
 
 /**
  * Varias hojas con el mismo estilo (encabezado teal, filas alternadas, autofiltro, fechas).
@@ -168,7 +185,7 @@ export function exportStyledWorkbook(sheets: StyledSheetInput[], filename: strin
   const workbook = XLSX.utils.book_new();
   const used = new Set<string>();
 
-  for (const { name, data } of nonEmpty) {
+  for (const { name, data, wrapColumns } of nonEmpty) {
     let sheetName = sanitizeSheetName(name);
     let n = 2;
     while (used.has(sheetName)) {
@@ -178,7 +195,7 @@ export function exportStyledWorkbook(sheets: StyledSheetInput[], filename: strin
     }
     used.add(sheetName);
 
-    const ws = createStyledWorksheet(data);
+    const ws = createStyledWorksheet(data, wrapColumns);
     XLSX.utils.book_append_sheet(workbook, ws, sheetName);
   }
 

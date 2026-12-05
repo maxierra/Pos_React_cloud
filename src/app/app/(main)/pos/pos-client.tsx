@@ -46,7 +46,7 @@ import type { BusinessType } from "@/lib/business-types";
 import { cn } from "@/lib/utils";
 import { ArrowLeft, Bike, CheckCircle2, ChevronDown, Columns3, DollarSign, Grid2X2, History, List, NotebookPen, Plus, Save, ScanLine, Store, Tags, UtensilsCrossed } from "lucide-react";
 import type { QuickSaleCategoryRow } from "@/app/app/(main)/settings/quick-sale-categories-manager";
-import { voucherTypeLabel, type FiscalCustomerData, type TaxCondition } from "@/features/billing/types";
+import { voucherTypeLabel, type FiscalCustomerData, type FiscalTaxDetails, type TaxCondition } from "@/features/billing/types";
 
 export { type PosProduct } from "@/app/app/(main)/pos/hooks/use-products";
 
@@ -117,6 +117,8 @@ type ServiceOrder = {
 type PosFiscalConfig = {
   isActive: boolean;
   taxCondition: TaxCondition;
+  billingMode: "per_sale" | "consolidated";
+  facturaAEnabled: boolean;
   documentOutputMode: "ticket" | "factura";
 } | null;
 
@@ -1189,12 +1191,14 @@ export function PosClient({
               surcharge?: { method: "card"; percent: number; amount: number } | null;
             }).surcharge;
             const fiscal = (res as { fiscal?: {
+              voucherType: number;
               voucherTypeLabel: string;
               posNumber: number;
               voucherNumber: number;
               cae: string;
               caeExpiresAt: string;
               qrPayload: string;
+              fiscalTaxDetails?: FiscalTaxDetails;
             } | null }).fiscal;
             const documentOutputMode =
               (res as { documentOutputMode?: "ticket" | "factura" }).documentOutputMode === "factura"
@@ -1232,6 +1236,7 @@ export function PosClient({
                       cae: fiscal.cae,
                       caeExpiresAt: fiscal.caeExpiresAt,
                       qrPayload: fiscal.qrPayload,
+                      fiscalTaxDetails: fiscal.fiscalTaxDetails,
                     }
                   : undefined,
               };
@@ -1245,11 +1250,12 @@ export function PosClient({
                       business_id: "",
                       environment: "prod",
                       sale_id: res.saleId,
-                      voucher_type: fiscal.voucherTypeLabel === "Factura B" ? 6 : 11,
+                      voucher_type: fiscal.voucherType,
                       pos_number: fiscal.posNumber,
                       voucher_number: fiscal.voucherNumber,
                       issue_date: new Date().toISOString().slice(0, 10),
-                      buyer_name: customerName ?? "Consumidor Final",
+                      buyer_name: p.fiscal_customer?.name ?? customerName ?? "Consumidor Final",
+                      buyer_doc_type: p.fiscal_customer?.documentType === "cuit" ? 80 : p.fiscal_customer ? 96 : 99,
                       buyer_doc_number: p.fiscal_customer?.documentNumber ?? "0",
                       total: Number.isFinite(chargedTotal) ? chargedTotal : promo?.total_after ?? cart.total,
                       cae: fiscal.cae,
@@ -1257,6 +1263,7 @@ export function PosClient({
                       status: "approved",
                       billing_mode: "per_sale",
                       qr_payload: fiscal.qrPayload,
+                      fiscalTaxDetails: fiscal.fiscalTaxDetails,
                       rejection_reason: null,
                       created_at: new Date().toISOString(),
                       fiscal_voucher_items: cart.items.map((item) => ({
@@ -1297,6 +1304,9 @@ export function PosClient({
                 ? `ID ${res.saleId.slice(0, 8)} · Promo: ${promo.name} (-$${promo.amount.toFixed(2)})${fiscalHint}`
                 : `ID ${res.saleId.slice(0, 8)}${fiscalHint}`,
             });
+            if (res.fiscalError) {
+              toast.error("La venta quedó registrada sin CAE", { description: res.fiscalError });
+            }
 
             const celebrate = await shouldCelebrateOnboardingAfterSale();
             if (celebrate) {
@@ -1344,16 +1354,18 @@ export function PosClient({
         cae: string;
         caeExpiresAt: string;
         qrPayload: string;
+        fiscalTaxDetails?: FiscalTaxDetails;
+        total?: number;
       } | null;
     }) => {
       if (cart.items.length === 0) return;
-      const paidTotal = cart.total;
+      const paidTotal = fiscal?.total ?? cart.total;
       const ticketPayload = shouldPrint
         ? {
             kind: "sale" as const,
             business,
             items: cart.items,
-            total: cart.total,
+            total: paidTotal,
             saleId,
             paymentMethod: "mercadopago",
             paymentSplit: undefined,
@@ -1367,6 +1379,7 @@ export function PosClient({
                   cae: fiscal.cae,
                   caeExpiresAt: fiscal.caeExpiresAt,
                   qrPayload: fiscal.qrPayload,
+                  fiscalTaxDetails: fiscal.fiscalTaxDetails,
                 }
               : undefined,
           }
@@ -1420,12 +1433,13 @@ export function PosClient({
                       issue_date: new Date().toISOString().slice(0, 10),
                       buyer_name: "Consumidor Final",
                       buyer_doc_number: "0",
-                      total: cart.total,
+                      total: paidTotal,
                       cae: fiscal.cae,
                       cae_expires_at: fiscal.caeExpiresAt,
                       status: "approved",
                       billing_mode: "per_sale",
                       qr_payload: fiscal.qrPayload,
+                      fiscalTaxDetails: fiscal.fiscalTaxDetails,
                       rejection_reason: null,
                       created_at: new Date().toISOString(),
                       fiscal_voucher_items: cart.items.map((item) => ({

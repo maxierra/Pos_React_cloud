@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import {
   BarChart3,
@@ -23,9 +24,9 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import type { FiscalVoucher } from "@/features/billing/types";
-import { voucherTypeLabel } from "@/features/billing/types";
+import { canReissueFiscalVoucher, fiscalVatRateLabels, readFiscalTaxDetails, readFiscalVoucherTaxBreakdown, voucherTypeLabel } from "@/features/billing/types";
 import { emitCreditNoteForVoucher, emitDebitNoteForVoucher, closeConsolidatedPeriod } from "@/app/app/(main)/settings/fiscal-actions";
-import { getFiscalVouchersForReport, type PendingConsolidationRow } from "@/app/app/(main)/facturacion/actions";
+import { getFiscalVouchersForReport, reissueFiscalVoucher, type PendingConsolidationRow } from "@/app/app/(main)/facturacion/actions";
 import { generateTicketHtml, type PosBusinessInfo } from "@/lib/ticket-utils";
 import { printFiscalVoucherReceipt, printFiscalVoucherTicket } from "@/lib/fiscal-ticket-utils";
 import { exportStyledWorkbook } from "@/lib/excel-utils";
@@ -249,7 +250,14 @@ export function FacturacionClient({
   pendingByPeriod,
   business,
 }: Props) {
+  const router = useRouter();
   const [pending, startTransition] = React.useTransition();
+  const [retry, setRetry] = React.useState<{
+    voucher: FiscalVoucher;
+    buyerName: string;
+    buyerDocNumber: string;
+    receiverVatCondition: string;
+  } | null>(null);
   const [rangeFilter, setRangeFilter] = React.useState<RangeFilter>("today");
   const [groupMode, setGroupMode] = React.useState<GroupMode>("day");
   const [reportMonth, setReportMonth] = React.useState(localMonthValue);
@@ -281,6 +289,7 @@ export function FacturacionClient({
         cae: ticketPreview.cae ?? "",
         caeExpiresAt: ticketPreview.cae_expires_at ?? "",
         qrPayload: ticketPreview.qr_payload ?? "",
+        fiscalTaxDetails: readFiscalTaxDetails(ticketPreview.voucher_type, ticketPreview.afip_result),
       },
     });
   }, [business, ticketPreview]);
@@ -449,6 +458,36 @@ export function FacturacionClient({
     });
   };
 
+  const openRetry = (voucher: FiscalVoucher) => {
+    const condition = (voucher.afip_result as { receiverVatCondition?: number } | null)?.receiverVatCondition;
+    setRetry({
+      voucher,
+      buyerName: voucher.buyer_name ?? "",
+      buyerDocNumber: voucher.buyer_doc_number === "0" ? "" : voucher.buyer_doc_number,
+      receiverVatCondition: condition == null ? "" : String(condition),
+    });
+  };
+
+  const submitRetry = (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!retry) return;
+    startTransition(async () => {
+      try {
+        const result = await reissueFiscalVoucher(retry.voucher.id, {
+          buyerDocNumber: retry.buyerDocNumber,
+          buyerName: retry.buyerName,
+          receiverVatCondition: Number(retry.receiverVatCondition),
+        });
+        toast.success(`Comprobante autorizado · ${result.posNumber}-${result.voucherNumber}`);
+      } catch (error) {
+        toast.error(error instanceof Error ? error.message : "No se pudo reemitir el comprobante.");
+      } finally {
+        setRetry(null);
+        router.refresh();
+      }
+    });
+  };
+
   const reprintFactura = (voucher: FiscalVoucher) => {
     if (!voucher.cae) return;
     printFiscalVoucherTicket(voucher, business);
@@ -538,31 +577,61 @@ export function FacturacionClient({
         "Anulados por NC": sum("Anulados por NC"),
       });
 
-      const operationRows = monthlyRows.map((voucher) => {
+      const reportRows = monthlyRows.map((voucher) => ({
+        voucher,
+        tax: readFiscalVoucherTaxBreakdown(voucher.afip_result),
+        reference: {
+          Fecha: voucher.issue_date,
+          Ambiente: voucher.environment === "homolog" ? "Homologación" : "Producción",
+          Tipo: voucherTypeLabel(voucher.voucher_type),
+          Número: voucher.voucher_number > 0
+            ? `${String(voucher.pos_number).padStart(4, "0")}-${String(voucher.voucher_number).padStart(8, "0")}`
+            : "",
+          "ID de venta": voucher.sale_id ?? "",
+        },
+      }));
+      const operationRows = reportRows.map(({ voucher, tax, reference }) => {
         const details = voucher as FiscalVoucher & { buyer_doc_type?: number | null; concept?: number | null };
         return {
-          Fecha: voucher.issue_date,
-          Ambiente: voucher.environment === "homolog" ? "Homologacion" : "Produccion",
-          Tipo: voucherTypeLabel(voucher.voucher_type),
-          "Punto de venta": voucher.pos_number,
-          Numero: `${String(voucher.pos_number).padStart(4, "0")}-${String(voucher.voucher_number).padStart(8, "0")}`,
+          ...reference,
+          "Punto de venta": voucher.pos_number || "",
           Cliente: voucher.buyer_name ?? "Consumidor Final",
           "Tipo documento": details.buyer_doc_type ?? "",
           Documento: voucher.buyer_doc_number || "",
-          Total: Number(voucher.total || 0),
           Estado: STATUS_LABELS[voucher.status] ?? voucher.status,
+          "Motivo de rechazo": voucher.rejection_reason ?? "",
+          "Importe neto gravado": tax?.ImpNeto ?? "",
+          "Importe exento": tax?.ImpOpEx ?? "",
+          "Importe no gravado": tax?.ImpTotConc ?? "",
+          "Importe de IVA": tax?.ImpIVA ?? "",
+          "Importe de otros tributos": tax?.ImpTrib ?? "",
+          Total: Number(voucher.total || 0),
           CAE: voucher.cae ?? "",
           "Vencimiento CAE": voucher.cae_expires_at ?? "",
           Concepto: details.concept ?? "",
-          "Motivo de rechazo": voucher.rejection_reason ?? "",
         };
       });
 
-      const itemRows = monthlyRows.flatMap((voucher) =>
+      const rejectedRows = reportRows
+        .filter(({ voucher }) => voucher.status === "rejected")
+        .map(({ voucher, reference }) => ({
+          ...reference,
+          Cliente: voucher.buyer_name ?? "",
+          Total: Number(voucher.total ?? 0),
+          "Motivo de rechazo": voucher.rejection_reason?.trim() || "Sin motivo registrado",
+        }));
+      const vatRows = reportRows.flatMap(({ reference, tax }) =>
+        (tax?.Iva ?? []).map((rate) => ({
+          ...reference,
+          Alícuota: fiscalVatRateLabels[rate.Id] ?? `Código ${rate.Id}`,
+          "Importe neto gravado": rate.BaseImp,
+          "Importe de IVA": rate.Importe,
+        }))
+      );
+
+      const itemRows = reportRows.flatMap(({ voucher, reference }) =>
         (voucher.fiscal_voucher_items ?? []).map((item) => ({
-          Fecha: voucher.issue_date,
-          Tipo: voucherTypeLabel(voucher.voucher_type),
-          Numero: `${String(voucher.pos_number).padStart(4, "0")}-${String(voucher.voucher_number).padStart(8, "0")}`,
+          ...reference,
           Cliente: voucher.buyer_name ?? "Consumidor Final",
           Articulo: item.name,
           Cantidad: Number(item.quantity || 0),
@@ -574,7 +643,9 @@ export function FacturacionClient({
       exportStyledWorkbook(
         [
           { name: "Resumen diario", data: dailyRows },
-          { name: "Operaciones", data: operationRows },
+          { name: "Operaciones", data: operationRows, wrapColumns: ["Motivo de rechazo"] },
+          { name: "IVA por alícuota", data: vatRows },
+          { name: "Rechazos", data: rejectedRows, wrapColumns: ["Motivo de rechazo"] },
           { name: "Detalle articulos", data: itemRows },
         ],
         `reporte-facturacion-${reportMonth}`
@@ -617,6 +688,56 @@ export function FacturacionClient({
 
   return (
     <div className="space-y-6">
+      {retry && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/45 p-4">
+          <form onSubmit={submitRetry} role="dialog" aria-modal="true" aria-labelledby="retry-title"
+            className="flex max-h-[calc(100dvh-2rem)] w-full min-w-0 max-w-lg flex-col overflow-hidden rounded-2xl bg-card shadow-xl">
+            <div className="grid min-h-0 min-w-0 grid-cols-[minmax(0,1fr)] gap-4 overflow-y-auto p-5">
+              <div>
+                <h3 id="retry-title" className="text-lg font-semibold">Reemitir {voucherTypeLabel(retry.voucher.voucher_type)}</h3>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  Se solicitará el CAE sobre la venta existente en {retry.voucher.environment === "homolog" ? "homologación" : "producción"}.
+                </p>
+              </div>
+              <p className="min-w-0 whitespace-pre-wrap rounded-md bg-muted p-3 text-xs [overflow-wrap:anywhere]">{retry.voucher.rejection_reason}</p>
+              {retry.voucher.voucher_type !== 11 && (
+                <label className="grid min-w-0 grid-cols-1 gap-2 text-sm font-medium">
+                  Condición de IVA del cliente
+                  <select required value={retry.receiverVatCondition} disabled={pending}
+                    onChange={(event) => setRetry({ ...retry, receiverVatCondition: event.target.value })}
+                    className="h-10 w-full min-w-0 rounded-md border border-input bg-background px-3">
+                    <option value="">Seleccioná la condición</option>
+                    {retry.voucher.voucher_type === 1 ? (
+                      <>
+                        <option value="1">Responsable inscripto</option>
+                        <option value="6">Monotributista</option>
+                      </>
+                    ) : (
+                      <>
+                        <option value="5">Consumidor final</option>
+                        <option value="4">Exento</option>
+                      </>
+                    )}
+                  </select>
+                </label>
+              )}
+              <label className="grid min-w-0 grid-cols-1 gap-2 text-sm font-medium">
+                Nombre o razón social
+                <Input value={retry.buyerName} disabled={pending} onChange={(event) => setRetry({ ...retry, buyerName: event.target.value })} />
+              </label>
+              <label className="grid min-w-0 grid-cols-1 gap-2 text-sm font-medium">
+                DNI o CUIT
+                <Input value={retry.buyerDocNumber} disabled={pending} inputMode="numeric"
+                  onChange={(event) => setRetry({ ...retry, buyerDocNumber: event.target.value })} />
+              </label>
+            </div>
+            <div className="flex shrink-0 flex-wrap justify-end gap-2 border-t bg-card px-5 py-4">
+              <Button type="button" variant="outline" disabled={pending} onClick={() => setRetry(null)}>Cancelar</Button>
+              <Button type="submit" disabled={pending}>{pending ? "Solicitando CAE…" : "Reemitir comprobante"}</Button>
+            </div>
+          </form>
+        </div>
+      )}
       {debitModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/45 p-4">
           <div className="w-full max-w-lg rounded-[28px] border border-slate-200 bg-white p-6 shadow-2xl">
@@ -886,6 +1007,7 @@ export function FacturacionClient({
                           vouchers={summary.vouchers}
                           pending={pending}
                           onReprintTicket={viewTicket}
+                          onReissue={openRetry}
                           onReprintInvoice={reprintFactura}
                           onEmitNc={emitNc}
                           onEmitNd={openDebitNote}
@@ -911,6 +1033,7 @@ export function FacturacionClient({
                             vouchers={summary.vouchers}
                             pending={pending}
                             onReprintTicket={viewTicket}
+                            onReissue={openRetry}
                             onReprintInvoice={reprintFactura}
                             onEmitNc={emitNc}
                             onEmitNd={openDebitNote}
@@ -952,6 +1075,7 @@ export function FacturacionClient({
                   vouchers={group.vouchers}
                   pending={pending}
                   onReprintTicket={viewTicket}
+                  onReissue={openRetry}
                   onReprintInvoice={reprintFactura}
                   onEmitNc={emitNc}
                   onEmitNd={openDebitNote}
@@ -978,6 +1102,7 @@ export function FacturacionClient({
                       vouchers={group.vouchers}
                       pending={pending}
                       onReprintTicket={viewTicket}
+                      onReissue={openRetry}
                       onReprintInvoice={reprintFactura}
                       onEmitNc={emitNc}
                       onEmitNd={openDebitNote}
@@ -1021,7 +1146,7 @@ export function FacturacionClient({
             </div>
             <div className="flex justify-end gap-2 border-t p-3 sm:px-5">
               <Button type="button" variant="outline" onClick={() => setTicketPreview(null)}>Cerrar</Button>
-              <Button type="button" onClick={() => reprintTicket(ticketPreview)}>
+              <Button type="button" className={cn(voucherActionStyle, voucherTicketStyle)} onClick={() => reprintTicket(ticketPreview)}>
                 <Printer className="size-4" /> Imprimir ticket
               </Button>
             </div>
@@ -1114,6 +1239,7 @@ function VoucherRowsTable({
   vouchers,
   pending,
   onReprintTicket,
+  onReissue,
   onReprintInvoice,
   onEmitNc,
   onEmitNd,
@@ -1121,6 +1247,7 @@ function VoucherRowsTable({
   vouchers: FiscalVoucher[];
   pending: boolean;
   onReprintTicket: (voucher: FiscalVoucher) => void;
+  onReissue: (voucher: FiscalVoucher) => void;
   onReprintInvoice: (voucher: FiscalVoucher) => void;
   onEmitNc: (id: string) => void;
   onEmitNd: (voucher: FiscalVoucher) => void;
@@ -1141,7 +1268,7 @@ function VoucherRowsTable({
             </div>
           </td>
           <td className="px-4 py-3 font-mono text-[13px] text-slate-700">
-            {String(voucher.pos_number).padStart(4, "0")}-{String(voucher.voucher_number).padStart(8, "0")}
+            {voucher.voucher_number > 0 ? `${String(voucher.pos_number).padStart(4, "0")}-${String(voucher.voucher_number).padStart(8, "0")}` : "—"}
           </td>
           <td className="px-4 py-3 text-slate-700">{voucher.buyer_name ?? "Consumidor Final"}</td>
           <td className="px-4 py-3 text-base font-bold text-slate-900">{money(Number(voucher.total))}</td>
@@ -1166,55 +1293,16 @@ function VoucherRowsTable({
           </td>
           <td className="px-4 py-3">
             <div className="flex justify-end gap-2">
+              <VoucherRetry voucher={voucher} pending={pending} onReissue={onReissue} />
               {voucher.status === "approved" && voucher.cae && (
-                <>
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    className="rounded-full bg-white/80"
-                    onClick={() => onReprintTicket(voucher)}
-                  >
-                    <Receipt className="size-3.5" />
-                    Ver ticket
-                  </Button>
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    className="rounded-full bg-white/80"
-                    onClick={() => onReprintInvoice(voucher)}
-                  >
-                    <Printer className="size-3.5" />
-                    Factura
-                  </Button>
-                  {(voucher.voucher_type === 11 || voucher.voucher_type === 6) && (
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      className="rounded-full bg-white/80"
-                      disabled={pending}
-                      onClick={() => onEmitNd(voucher)}
-                    >
-                      <Plus className="size-3.5" />
-                      ND
-                    </Button>
-                  )}
-                  {(voucher.voucher_type === 11 || voucher.voucher_type === 6) && (
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      className="rounded-full bg-white/80"
-                      disabled={pending}
-                      onClick={() => onEmitNc(voucher.id)}
-                    >
-                      <RotateCcw className="size-3.5" />
-                      NC
-                    </Button>
-                  )}
-                </>
+                <VoucherApprovedActions
+                  voucher={voucher}
+                  pending={pending}
+                  onReprintTicket={onReprintTicket}
+                  onReprintInvoice={onReprintInvoice}
+                  onEmitNc={onEmitNc}
+                  onEmitNd={onEmitNd}
+                />
               )}
             </div>
           </td>
@@ -1228,6 +1316,7 @@ function VoucherMobileCards({
   vouchers,
   pending,
   onReprintTicket,
+  onReissue,
   onReprintInvoice,
   onEmitNc,
   onEmitNd,
@@ -1235,6 +1324,7 @@ function VoucherMobileCards({
   vouchers: FiscalVoucher[];
   pending: boolean;
   onReprintTicket: (voucher: FiscalVoucher) => void;
+  onReissue: (voucher: FiscalVoucher) => void;
   onReprintInvoice: (voucher: FiscalVoucher) => void;
   onEmitNc: (id: string) => void;
   onEmitNd: (voucher: FiscalVoucher) => void;
@@ -1243,8 +1333,7 @@ function VoucherMobileCards({
     <div className="grid gap-3">
       {vouchers.map((voucher) => {
         const approved = voucher.status === "approved" && Boolean(voucher.cae);
-        const supportsNotes = voucher.voucher_type === 11 || voucher.voucher_type === 6;
-        const number = `${String(voucher.pos_number).padStart(4, "0")}-${String(voucher.voucher_number).padStart(8, "0")}`;
+        const number = voucher.voucher_number > 0 ? `${String(voucher.pos_number).padStart(4, "0")}-${String(voucher.voucher_number).padStart(8, "0")}` : "—";
         return (
           <article key={`mobile-${voucher.id}`} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
             <div className="flex items-start justify-between gap-3">
@@ -1269,18 +1358,107 @@ function VoucherMobileCards({
             </div>
 
             {approved ? (
-              <div className="mt-3 grid grid-cols-2 gap-2">
-                <Button type="button" variant="outline" className="h-11 rounded-xl" onClick={() => onReprintTicket(voucher)}><Receipt className="size-4" />Ver ticket</Button>
-                <Button type="button" variant="outline" className="h-11 rounded-xl" onClick={() => onReprintInvoice(voucher)}><Printer className="size-4" />Factura</Button>
-                {supportsNotes ? <Button type="button" variant="outline" className="h-11 rounded-xl" disabled={pending} onClick={() => onEmitNd(voucher)}><Plus className="size-4" />Nota débito</Button> : null}
-                {supportsNotes ? <Button type="button" variant="outline" className="h-11 rounded-xl" disabled={pending} onClick={() => onEmitNc(voucher.id)}><RotateCcw className="size-4" />Nota crédito</Button> : null}
-              </div>
-            ) : null}
+              <VoucherApprovedActions
+                voucher={voucher}
+                pending={pending}
+                onReprintTicket={onReprintTicket}
+                onReprintInvoice={onReprintInvoice}
+                onEmitNc={onEmitNc}
+                onEmitNd={onEmitNd}
+                mobile
+              />
+            ) : (
+              <VoucherRetry voucher={voucher} pending={pending} onReissue={onReissue} mobile />
+            )}
           </article>
         );
       })}
     </div>
   );
+}
+
+const voucherActionStyle = "h-9 rounded-lg px-3 text-xs font-semibold motion-reduce:transition-none";
+const voucherTicketStyle = "border-sky-700 bg-sky-700 text-white shadow-sm hover:border-sky-800 hover:bg-sky-800 dark:border-sky-500 dark:bg-sky-600 dark:hover:bg-sky-700";
+const voucherPrintStyle = "border-indigo-200 bg-white text-indigo-700 hover:border-indigo-300 hover:bg-indigo-50 hover:text-indigo-900 dark:border-indigo-400/30 dark:bg-indigo-500/10 dark:text-indigo-200 dark:hover:bg-indigo-500/20 dark:hover:text-indigo-100";
+
+function VoucherApprovedActions({
+  voucher,
+  pending,
+  onReprintTicket,
+  onReprintInvoice,
+  onEmitNc,
+  onEmitNd,
+  mobile = false,
+}: {
+  voucher: FiscalVoucher;
+  pending: boolean;
+  onReprintTicket: (voucher: FiscalVoucher) => void;
+  onReprintInvoice: (voucher: FiscalVoucher) => void;
+  onEmitNc: (id: string) => void;
+  onEmitNd: (voucher: FiscalVoucher) => void;
+  mobile?: boolean;
+}) {
+  const supportsNotes = voucher.voucher_type === 11 || voucher.voucher_type === 6;
+  const buttonClass = cn(voucherActionStyle, mobile && "h-11 px-2");
+  return (
+    <div role="group" aria-label="Acciones del comprobante" className={cn(
+      mobile ? "mt-3 grid grid-cols-2 gap-2" : "flex items-center gap-2"
+    )}>
+      <Button type="button" size="sm" className={cn(buttonClass, voucherTicketStyle)} onClick={() => onReprintTicket(voucher)}>
+        <Receipt className="size-4" aria-hidden="true" />
+        Ver ticket
+      </Button>
+      <Button type="button" size="sm" variant="outline" className={cn(buttonClass, voucherPrintStyle)}
+        onClick={() => onReprintInvoice(voucher)}>
+        <Printer className="size-4" aria-hidden="true" />
+        Imprimir factura
+      </Button>
+      {supportsNotes && (
+        <div className={cn(
+          "flex gap-1.5",
+          mobile ? "col-span-2 grid grid-cols-2 gap-2 border-t pt-2" : "ml-1 border-l border-slate-200/90 pl-2 dark:border-slate-700"
+        )}>
+          <Button type="button" size="sm" variant="outline" title="Emitir nota de débito" aria-label="Emitir nota de débito"
+            disabled={pending} onClick={() => onEmitNd(voucher)}
+            className={cn(buttonClass, "border-amber-200 bg-amber-50/75 text-amber-900 hover:bg-amber-100 hover:text-amber-950 dark:border-amber-400/25 dark:bg-amber-400/10 dark:text-amber-200 dark:hover:bg-amber-400/20 dark:hover:text-amber-100")}>
+            <Plus className="size-4" aria-hidden="true" />
+            {mobile ? "Nota de débito" : "ND"}
+          </Button>
+          <Button type="button" size="sm" variant="outline" title="Emitir nota de crédito" aria-label="Emitir nota de crédito"
+            disabled={pending} onClick={() => onEmitNc(voucher.id)}
+            className={cn(buttonClass, "border-violet-200 bg-violet-50/75 text-violet-800 hover:bg-violet-100 hover:text-violet-950 dark:border-violet-400/25 dark:bg-violet-400/10 dark:text-violet-200 dark:hover:bg-violet-400/20 dark:hover:text-violet-100")}>
+            <RotateCcw className="size-4" aria-hidden="true" />
+            {mobile ? "Nota de crédito" : "NC"}
+          </Button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function VoucherRetry({ voucher, pending, onReissue, mobile = false }: {
+  voucher: FiscalVoucher;
+  pending: boolean;
+  mobile?: boolean;
+  onReissue: (voucher: FiscalVoucher) => void;
+}) {
+  if (canReissueFiscalVoucher(voucher)) {
+    return (
+      <Button type="button" variant="outline" size="sm" disabled={pending} onClick={() => onReissue(voucher)}>
+        <RotateCcw className="size-3.5" />
+        Reemitir
+      </Button>
+    );
+  }
+  if ((voucher.status === "rejected" || voucher.status === "pending") && voucher.rejection_reason) {
+    const attempt = (voucher.afip_result as { retryAttempt?: { posNumber: number; voucherNumber: number } } | null)?.retryAttempt;
+    return (
+      <span className="text-xs text-muted-foreground" title={voucher.rejection_reason}>
+        Verificar en ARCA{attempt ? ` · PV ${attempt.posNumber} / N.º ${attempt.voucherNumber}` : ""}
+      </span>
+    );
+  }
+  return null;
 }
 
 function FileTextIcon() {

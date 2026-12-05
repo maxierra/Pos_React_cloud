@@ -55,12 +55,68 @@ export type FiscalCertificate = {
   expires_at: string | null;
 };
 
+export type FiscalVatRate = { Id: number; BaseImp: number; Importe: number };
+
+export type FiscalTaxDetails =
+  | { kind: "transparency"; vat: number; otherNationalTaxes: number }
+  | {
+      kind: "itemized";
+      vat: number;
+      net: number;
+      exempt: number;
+      nonTaxable: number;
+      otherTaxes: number;
+      rates: FiscalVatRate[];
+    };
+
+export function readFiscalVoucherTaxBreakdown(afipResult: unknown) {
+  const taxes = (afipResult as { taxBreakdown?: {
+    ImpIVA?: number;
+    ImpTrib?: number;
+    ImpNeto?: number;
+    ImpOpEx?: number;
+    ImpTotConc?: number;
+    Iva?: FiscalVatRate[];
+  } } | null)?.taxBreakdown;
+  if (typeof taxes?.ImpIVA !== "number" || typeof taxes.ImpTrib !== "number") return undefined;
+  return taxes;
+}
+
+export const fiscalVatRateLabels: Readonly<Record<number, string>> = {
+  3: "0 %",
+  4: "10,5 %",
+  5: "21 %",
+  6: "27 %",
+  8: "5 %",
+  9: "2,5 %",
+};
+
+export function readFiscalTaxDetails(voucherType: number, afipResult: unknown): FiscalTaxDetails | undefined {
+  const taxes = readFiscalVoucherTaxBreakdown(afipResult);
+  if (!taxes || taxes.ImpIVA == null || taxes.ImpTrib == null) return undefined;
+  if (voucherType === 6 || voucherType === 8) {
+    return { kind: "transparency", vat: taxes.ImpIVA, otherNationalTaxes: taxes.ImpTrib };
+  }
+  if (voucherType === 1 && typeof taxes.ImpNeto === "number") {
+    return {
+      kind: "itemized",
+      vat: taxes.ImpIVA,
+      net: taxes.ImpNeto,
+      exempt: taxes.ImpOpEx ?? 0,
+      nonTaxable: taxes.ImpTotConc ?? 0,
+      otherTaxes: taxes.ImpTrib,
+      rates: taxes.Iva ?? [],
+    };
+  }
+}
+
 export type FiscalVoucher = {
   id: string;
   business_id: string;
   environment: FiscalEnvironment;
   sale_id: string | null;
   voucher_type: number;
+  buyer_doc_type?: number;
   pos_number: number;
   voucher_number: number;
   issue_date: string;
@@ -72,6 +128,8 @@ export type FiscalVoucher = {
   status: FiscalVoucherStatus;
   billing_mode: FiscalBillingMode;
   qr_payload: string | null;
+  afip_result?: unknown;
+  fiscalTaxDetails?: FiscalTaxDetails;
   rejection_reason: string | null;
   created_at: string;
   fiscal_voucher_items?: FiscalVoucherItem[];
@@ -85,6 +143,12 @@ export type FiscalVoucherItem = {
   subtotal: number;
 };
 
+export function canReissueFiscalVoucher(voucher: FiscalVoucher) {
+  return voucher.status === "rejected" && Boolean(voucher.sale_id) && !voucher.cae &&
+    voucher.billing_mode === "per_sale" && [1, 6, 11].includes(voucher.voucher_type) &&
+    /coe\.alreadyAuthenticated|^ARCA rechazó el comprobante:|^Solicitud fiscal rechazada:/i.test(voucher.rejection_reason ?? "");
+}
+
 export type IssueVoucherResult = {
   voucherId: string;
   voucherType: number;
@@ -94,6 +158,7 @@ export type IssueVoucherResult = {
   cae: string;
   caeExpiresAt: string;
   qrPayload: string;
+  fiscalTaxDetails?: FiscalTaxDetails;
   total: number;
 };
 

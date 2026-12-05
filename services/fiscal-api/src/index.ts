@@ -105,6 +105,7 @@ app.post("/voucher/issue", async (req, res) => {
   try {
     const body = baseSchema.extend({
       saleId: z.string().uuid().nullable().optional(),
+      retryVoucherId: z.string().uuid().optional(),
       items: z.array(
         z.object({
           name: z.string(),
@@ -116,6 +117,7 @@ app.post("/voucher/issue", async (req, res) => {
       buyerDocType: z.number().optional(),
       buyerDocNumber: z.string().optional(),
       buyerName: z.string().optional(),
+      buyerVatConditionId: z.union([z.literal(1), z.literal(4), z.literal(5), z.literal(6)]).optional(),
       concept: z.number().optional(),
     }).parse(req.body);
     const result = await issueFiscalVoucherWithArcaSdk(body);

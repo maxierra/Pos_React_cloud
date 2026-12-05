@@ -1,4 +1,30 @@
-import type { IssueVoucherResult } from "./types";
+import { defaultFiscalVoucherTypeForTaxCondition, type FiscalCustomerData, type IssueVoucherResult, type TaxCondition } from "./types";
+
+const receiverVatConditions = {
+  ri: 1,
+  monotributista: 6,
+  exento: 4,
+  consumidor_final: 5,
+} as const;
+
+export function fiscalSaleVoucherOptions(
+  taxCondition: TaxCondition,
+  configuredVoucherType: number | null,
+  customer?: FiscalCustomerData | null
+) {
+  const receiver = customer?.taxCondition ?? "consumidor_final";
+  const voucherType = taxCondition === "ri"
+    ? (receiver === "ri" || receiver === "monotributista" ? 1 : 6)
+    : configuredVoucherType || defaultFiscalVoucherTypeForTaxCondition(taxCondition);
+
+  return {
+    voucherType,
+    buyerDocType: customer?.documentType === "cuit" ? 80 : customer?.documentType === "dni" ? 96 : undefined,
+    buyerDocNumber: customer?.documentNumber,
+    buyerName: customer?.name,
+    buyerVatConditionId: taxCondition === "ri" ? receiverVatConditions[receiver] : undefined,
+  };
+}
 
 const FISCAL_API_URL = process.env.FISCAL_API_URL ?? "http://localhost:3099";
 const FISCAL_API_KEY = process.env.FISCAL_API_KEY ?? "";
@@ -116,11 +142,13 @@ export async function issueFiscalVoucher(params: {
   businessId: string;
   environment: FiscalEnvironment;
   saleId?: string | null;
+  retryVoucherId?: string;
   items: Array<{ name: string; quantity: number; unitPrice: number }>;
   voucherType?: number;
   buyerDocType?: number;
   buyerDocNumber?: string;
   buyerName?: string;
+  buyerVatConditionId?: number;
   concept?: number;
 }): Promise<IssueVoucherResult> {
   return fiscalFetch<IssueVoucherResult>("/voucher/issue", {

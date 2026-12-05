@@ -24,7 +24,7 @@ import {
   type PosPaymentMethodCode,
 } from "@/lib/business-payment-methods";
 import { cn } from "@/lib/utils";
-import type { FiscalCustomerData, FiscalCustomerTaxCondition, TaxCondition } from "@/features/billing/types";
+import type { FiscalCustomerData, FiscalCustomerTaxCondition, FiscalTaxDetails, TaxCondition } from "@/features/billing/types";
 
 type PaymentMethod = PosPaymentMethodCode;
 type PaymentMethodOrMixed = PaymentMethod | "mixed";
@@ -64,6 +64,8 @@ type PosCustomerOption = {
 type PosFiscalConfig = {
   isActive: boolean;
   taxCondition: TaxCondition;
+  billingMode: "per_sale" | "consolidated";
+  facturaAEnabled: boolean;
   documentOutputMode: "ticket" | "factura";
 } | null;
 
@@ -107,6 +109,8 @@ type Props = {
       cae: string;
       caeExpiresAt: string;
       qrPayload: string;
+      fiscalTaxDetails?: FiscalTaxDetails;
+      total?: number;
     } | null;
   }) => void;
 };
@@ -379,6 +383,7 @@ export function PaymentModal({
     if (!open || previewOpen || transferConfirmOpen) return;
     const onEnterToConfirm = (event: KeyboardEvent) => {
       if (event.key !== "Enter" || event.repeat || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+      if (event.target instanceof HTMLSelectElement) return;
       event.preventDefault();
       event.stopImmediatePropagation();
       confirmButtonRef.current?.click();
@@ -413,6 +418,41 @@ export function PaymentModal({
     const other = activeSorted.find((x) => x.method_code !== m1)?.method_code;
     if (other) setM2(other as PaymentMethod);
   }, [open, mixed, m1, m2, activeSorted]);
+
+  const riFiscalFlowEnabled = Boolean(
+    issueFiscal && fiscalConfig?.isActive && fiscalConfig.taxCondition === "ri" && fiscalConfig.billingMode === "per_sale"
+  );
+  const facturaASelected = fiscalCustomerTaxCondition === "ri" || fiscalCustomerTaxCondition === "monotributista";
+  const fiscalCustomerRequired =
+    riFiscalFlowEnabled &&
+    (fiscalCustomerTaxCondition !== "consumidor_final" ||
+      finalTotal >= FISCAL_CONSUMER_IDENTIFICATION_THRESHOLD);
+  const fiscalCustomerNameTrimmed = fiscalCustomerName.trim();
+  const fiscalCustomerDocumentNumberTrimmed = fiscalCustomerDocumentNumber.trim();
+  const fiscalCustomerReady =
+    !fiscalCustomerRequired ||
+    (fiscalCustomerNameTrimmed.length >= 3 &&
+      (fiscalCustomerDocumentType === "cuit"
+        ? fiscalCustomerDocumentNumberTrimmed.replace(/[^0-9]/g, "").length === 11
+        : /^[0-9]{7,8}$/.test(fiscalCustomerDocumentNumberTrimmed)) &&
+      (!facturaASelected || (fiscalConfig?.facturaAEnabled && fiscalCustomerDocumentType === "cuit")));
+  const fiscalCustomerPayload = React.useMemo<FiscalCustomerData | null>(() => {
+    if (!fiscalCustomerRequired) return null;
+    if (!fiscalCustomerReady) return null;
+    return {
+      taxCondition: fiscalCustomerTaxCondition,
+      documentType: fiscalCustomerDocumentType,
+      documentNumber: fiscalCustomerDocumentNumberTrimmed,
+      name: fiscalCustomerNameTrimmed,
+    };
+  }, [
+    fiscalCustomerDocumentNumberTrimmed,
+    fiscalCustomerDocumentType,
+    fiscalCustomerNameTrimmed,
+    fiscalCustomerReady,
+    fiscalCustomerRequired,
+    fiscalCustomerTaxCondition,
+  ]);
 
   const mpCartFingerprint = React.useMemo(
     () =>
@@ -464,6 +504,7 @@ export function PaymentModal({
           : {}),
       },
       issue_fiscal: pendingPayload.issue_fiscal !== false,
+      fiscal_customer: fiscalCustomerPayload,
     }).then((res) => {
       if (rid !== mpQrRequestRef.current) return;
       setMpQrLoading(false);
@@ -479,7 +520,7 @@ export function PaymentModal({
         }
       }
     });
-  }, [open, previewOpen, pendingPayload, mercadoPagoQrReady, finalTotal, paymentMethodConfig, splitScale, mpCartFingerprint, mpQrRetryTick]);
+  }, [open, previewOpen, pendingPayload, mercadoPagoQrReady, finalTotal, paymentMethodConfig, splitScale, mpCartFingerprint, mpQrRetryTick, fiscalCustomerPayload]);
 
   const change = React.useMemo(() => {
     if (!mixed) {
@@ -529,6 +570,8 @@ export function PaymentModal({
                   cae: string;
                   caeExpiresAt: string;
                   qrPayload: string;
+                  fiscalTaxDetails?: FiscalTaxDetails;
+                  total?: number;
                 } | null)
               : null,
         });
@@ -586,43 +629,10 @@ export function PaymentModal({
     []
   );
 
-  const riFiscalFlowEnabled = Boolean(issueFiscal && fiscalConfig?.isActive && fiscalConfig.taxCondition === "ri");
-  const facturaASuggested =
-    riFiscalFlowEnabled &&
-    fiscalCustomerTaxCondition === "ri";
-  const fiscalCustomerRequired =
-    riFiscalFlowEnabled &&
-    (fiscalCustomerTaxCondition !== "consumidor_final" ||
-      finalTotal >= FISCAL_CONSUMER_IDENTIFICATION_THRESHOLD);
-  const fiscalCustomerNameTrimmed = fiscalCustomerName.trim();
-  const fiscalCustomerDocumentNumberTrimmed = fiscalCustomerDocumentNumber.trim();
-  const fiscalCustomerReady =
-    !fiscalCustomerRequired ||
-    (fiscalCustomerNameTrimmed.length >= 3 &&
-      fiscalCustomerDocumentNumberTrimmed.length >= 7 &&
-      (fiscalCustomerDocumentType === "dni" || fiscalCustomerDocumentNumberTrimmed.length >= 11));
-  const fiscalCustomerPayload = React.useMemo<FiscalCustomerData | null>(() => {
-    if (!fiscalCustomerRequired) return null;
-    if (!fiscalCustomerReady) return null;
-    return {
-      taxCondition: fiscalCustomerTaxCondition,
-      documentType: fiscalCustomerDocumentType,
-      documentNumber: fiscalCustomerDocumentNumberTrimmed,
-      name: fiscalCustomerNameTrimmed,
-    };
-  }, [
-    fiscalCustomerDocumentNumberTrimmed,
-    fiscalCustomerDocumentType,
-    fiscalCustomerNameTrimmed,
-    fiscalCustomerReady,
-    fiscalCustomerRequired,
-    fiscalCustomerTaxCondition,
-  ]);
-
   React.useEffect(() => {
     if (!open || preselectedMethod !== "mercadopago" || !mercadoPagoQrReady) return;
     if (mpAutoStartRef.current || previewOpen || pendingPayload) return;
-    if (!fiscalCustomerReady) return;
+    if (riFiscalFlowEnabled || !fiscalCustomerReady) return;
 
     mpAutoStartRef.current = true;
     const id = window.setTimeout(() => {
@@ -638,6 +648,7 @@ export function PaymentModal({
     pendingPayload,
     preselectedMethod,
     previewOpen,
+    riFiscalFlowEnabled,
   ]);
 
   React.useEffect(() => {
@@ -773,7 +784,9 @@ export function PaymentModal({
                   {fiscalConfig?.isActive && issueFiscal ? (
                     <div className="mt-2 border-t border-dashed border-black/50 pt-2 text-center">
                       <div className="font-bold">
-                        {fiscalConfig.documentOutputMode === "factura" ? "Factura electrónica" : "Comprobante fiscal electrónico"}
+                        {riFiscalFlowEnabled
+                          ? facturaASelected ? "Factura A" : "Factura B"
+                          : fiscalConfig.documentOutputMode === "factura" ? "Factura electrónica" : "Comprobante fiscal electrónico"}
                       </div>
                       <div>CAE y QR fiscal ARCA</div>
                       <div className="text-[9px]">Se emiten al confirmar el cobro</div>
@@ -1073,9 +1086,30 @@ export function PaymentModal({
                           Datos del receptor para el comprobante fiscal.
                         </p>
                       </div>
-                      <div className="shrink-0 rounded-full border border-blue-300/20 bg-blue-400/10 px-2.5 py-1.5 text-[10px] font-semibold text-blue-100 sm:text-[11px]">
-                        {facturaASuggested ? "Perfil para Factura A" : "Perfil para Factura B"}
-                      </div>
+
+                    </div>
+
+                    <div className="grid gap-1.5">
+                      <Label htmlFor="fiscal-voucher-letter" className="text-xs font-semibold">
+                        Comprobante a emitir
+                      </Label>
+                      <select
+                        id="fiscal-voucher-letter"
+                        value={facturaASelected ? "A" : "B"}
+                        onChange={(e) => {
+                          const isA = e.target.value === "A";
+                          setFiscalCustomerTaxCondition(isA ? "ri" : "consumidor_final");
+                          setFiscalCustomerDocumentType(isA ? "cuit" : "dni");
+                          setFiscalCustomerName("");
+                          setFiscalCustomerDocumentNumber("");
+                        }}
+                        className="h-10 w-full rounded-lg border border-input bg-background px-3 text-sm"
+                      >
+                        <option value="B">Factura B</option>
+                        <option value="A" disabled={!fiscalConfig?.facturaAEnabled}>
+                          Factura A{fiscalConfig?.facturaAEnabled ? "" : " (no habilitada en este punto de venta)"}
+                        </option>
+                      </select>
                     </div>
 
                     <div className="grid gap-1.5">
@@ -1092,10 +1126,17 @@ export function PaymentModal({
                         }}
                         className="h-10 w-full rounded-lg border border-input bg-background px-3 text-sm outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/40"
                       >
-                        <option value="consumidor_final">Consumidor final</option>
-                        <option value="monotributista">Monotributista</option>
-                        <option value="ri">Responsable inscripto</option>
-                        <option value="exento">Exento</option>
+                        {facturaASelected ? (
+                          <>
+                            <option value="ri">Responsable inscripto</option>
+                            <option value="monotributista">Monotributista</option>
+                          </>
+                        ) : (
+                          <>
+                            <option value="consumidor_final">Consumidor final</option>
+                            <option value="exento">Exento</option>
+                          </>
+                        )}
                       </select>
                     </div>
 
@@ -1124,7 +1165,7 @@ export function PaymentModal({
                             onChange={(e) => setFiscalCustomerDocumentType(e.target.value as "dni" | "cuit")}
                             className="h-10 rounded-lg border border-input bg-background px-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/40 sm:px-3"
                           >
-                            <option value="dni">DNI</option>
+                            {fiscalCustomerTaxCondition === "consumidor_final" && <option value="dni">DNI</option>}
                             <option value="cuit">CUIT</option>
                           </select>
                           <Input
@@ -1138,9 +1179,9 @@ export function PaymentModal({
                     </div>
 
                     <div className="rounded-lg border border-slate-700 bg-[#0b1220] px-3 py-2 text-[11px] leading-relaxed text-slate-400">
-                      {facturaASuggested
-                        ? "Se emitirá Factura A si está habilitada para este punto de venta; necesitás informar un CUIT válido."
-                        : "Este perfil sigue el circuito comun de venta y comprobante al consumidor final."}
+                      {facturaASelected
+                        ? "Ingresá la razón social y el CUIT del receptor para emitir la Factura A."
+                        : "La Factura B corresponde a consumidores finales y clientes exentos."}
                     </div>
                   </div>
                 ) : null}

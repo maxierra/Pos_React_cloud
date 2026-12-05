@@ -5,8 +5,8 @@ import QRCode from "react-qr-code";
 import { renderToStaticMarkup } from "react-dom/server";
 
 import type { FiscalVoucher } from "@/features/billing/types";
-import { voucherTypeLabel } from "@/features/billing/types";
-import { printTicket, type PosBusinessInfo, type TicketData } from "@/lib/ticket-utils";
+import { readFiscalTaxDetails, voucherTypeLabel } from "@/features/billing/types";
+import { printTicket, renderFiscalTaxDetails, type PosBusinessInfo, type TicketData } from "@/lib/ticket-utils";
 
 function escapeHtml(value: string) {
   return value
@@ -39,6 +39,14 @@ function money(value: number) {
 
 function voucherPresentation(voucherType: number) {
   switch (voucherType) {
+    case 1:
+      return {
+        letter: "A",
+        code: "001",
+        title: "FACTURA",
+        businessTaxCondition: "Responsable Inscripto",
+        buyerTaxValue: null,
+      };
     case 6:
       return {
         letter: "B",
@@ -230,17 +238,17 @@ export function printFiscalVoucherTicket(voucher: FiscalVoucher, business?: PosB
           <div class="meta-value">${escapeHtml(buyerName)}</div>
         </div>
         <div>
-          <div class="meta-label">DNI</div>
+          <div class="meta-label">${voucher.buyer_doc_type === 80 ? "CUIT" : voucher.buyer_doc_type === 96 ? "DNI" : "Documento"}</div>
           <div class="meta-value">${escapeHtml(buyerDocument)}</div>
         </div>
         <div>
           <div class="meta-label">Domicilio</div>
           <div class="meta-value">No informado</div>
         </div>
-        <div>
+        ${presentation.buyerTaxValue ? `<div>
           <div class="meta-label">Cond. IVA</div>
           <div class="meta-value">${escapeHtml(presentation.buyerTaxValue)}</div>
-        </div>
+        </div>` : ""}
       </div>
     </div>
 
@@ -284,6 +292,7 @@ export function printFiscalVoucherTicket(voucher: FiscalVoucher, business?: PosB
       </div>
     </div>
 
+    ${renderFiscalTaxDetails(voucher.fiscalTaxDetails ?? readFiscalTaxDetails(voucher.voucher_type, voucher.afip_result))}
     <div class="fiscal-box">
       ${
         qrMarkup
@@ -342,6 +351,7 @@ export function printFiscalVoucherReceipt(voucher: FiscalVoucher, business?: Pos
       cae: voucher.cae,
       caeExpiresAt: voucher.cae_expires_at ?? "",
       qrPayload: voucher.qr_payload ?? "",
+      fiscalTaxDetails: readFiscalTaxDetails(voucher.voucher_type, voucher.afip_result),
     },
   };
 

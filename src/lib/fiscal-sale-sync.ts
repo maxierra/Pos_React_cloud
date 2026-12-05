@@ -1,6 +1,6 @@
 import { createAdminClient } from "@/lib/supabase/admin";
-import { issueFiscalVoucher } from "@/features/billing/fiscal-client";
-import { defaultFiscalVoucherTypeForTaxCondition, type TaxCondition } from "@/features/billing/types";
+import { fiscalSaleVoucherOptions, issueFiscalVoucher } from "@/features/billing/fiscal-client";
+import type { FiscalCustomerData, TaxCondition } from "@/features/billing/types";
 
 type SaleItemRow = {
   name: string | null;
@@ -71,16 +71,14 @@ export async function emitFiscalVoucherForRecordedSale(params: {
   }
 
   const taxCondition = (config.tax_condition as TaxCondition | null) ?? "monotributo";
-  const defaultVoucherType =
-    Number((config as { default_voucher_type?: number | null }).default_voucher_type) ||
-    defaultFiscalVoucherTypeForTaxCondition(taxCondition);
+  const customer = paymentDetails?.fiscal_customer as FiscalCustomerData | null | undefined;
 
   return issueFiscalVoucher({
     businessId: params.businessId,
     environment: config.environment as "homolog" | "prod",
     saleId: params.saleId,
     items,
-    voucherType: defaultVoucherType,
+    ...fiscalSaleVoucherOptions(taxCondition, config.default_voucher_type, customer),
     concept: 1,
   });
 }

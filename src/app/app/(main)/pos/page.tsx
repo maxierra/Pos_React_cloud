@@ -70,6 +70,8 @@ type PosBusinessRow = {
 
 type PosFiscalConfigRow = {
   is_active: boolean | null;
+  billing_mode: "per_sale" | "consolidated";
+  environment: "homolog" | "prod";
   tax_condition: TaxCondition | null;
   document_output_mode: "ticket" | "factura" | null;
   iibb: string | null;
@@ -169,13 +171,27 @@ export default async function PosPage({
 
   const { data: fiscalConfigData } = await supabase
     .from("business_fiscal_config")
-    .select("is_active,tax_condition,document_output_mode,iibb,activity_start_date")
+    .select("is_active,tax_condition,document_output_mode,iibb,activity_start_date,billing_mode,environment")
     .eq("business_id", businessId)
     .maybeSingle();
 
-  const fiscalConfig = fiscalConfigData
+  const fiscalRow = fiscalConfigData as PosFiscalConfigRow | null;
+  const riPerSale = fiscalRow?.is_active && fiscalRow.tax_condition === "ri" && fiscalRow.billing_mode === "per_sale";
+  const { data: fiscalPoint } = riPerSale
+    ? await supabase
+        .from("fiscal_points_of_sale")
+        .select("voucher_types")
+        .eq("business_id", businessId)
+        .eq("environment", fiscalRow.environment)
+        .eq("is_default", true)
+        .maybeSingle()
+    : { data: null };
+
+  const fiscalConfig = fiscalRow
     ? {
-        isActive: Boolean((fiscalConfigData as PosFiscalConfigRow).is_active),
+        isActive: Boolean(fiscalRow.is_active),
+        billingMode: fiscalRow.billing_mode,
+        facturaAEnabled: fiscalPoint?.voucher_types?.includes(1) ?? false,
         taxCondition: ((fiscalConfigData as PosFiscalConfigRow).tax_condition ?? "monotributo") as TaxCondition,
         documentOutputMode: ((fiscalConfigData as PosFiscalConfigRow).document_output_mode ?? "factura") as "ticket" | "factura",
         iibb: (fiscalConfigData as PosFiscalConfigRow).iibb ?? null,

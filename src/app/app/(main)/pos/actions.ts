@@ -34,6 +34,7 @@ type AppliedPromotion = {
   discountAmount: number;
   kind: "ticket_amount" | "ticket_quantity" | "product_quantity";
   targetMode?: "products" | "categories";
+  discountedProductIds?: string[];
 } | null;
 type PosSupabaseClient = Awaited<ReturnType<typeof createClient>>;
 type CheckoutPaymentDetails = {
@@ -330,6 +331,7 @@ async function evaluatePromotionForCart(params: {
             continue;
           }
 
+          let discountedItems = items;
           if (r.kind === "ticket_amount") {
             const min = r.amount_min ?? 0;
             const max = r.amount_max ?? Number.POSITIVE_INFINITY;
@@ -354,6 +356,7 @@ async function evaluatePromotionForCart(params: {
                 : allowedProducts.includes(it.product_id);
             });
             if (!matchingItems.length) continue;
+            discountedItems = matchingItems;
 
             const matchingQty = matchingItems.reduce((sum, it) => sum + it.quantity, 0);
             if (matchingQty < qMin) continue;
@@ -362,26 +365,9 @@ async function evaluatePromotionForCart(params: {
           const percent = Math.max(0, Math.min(100, Number(r.discount_percent ?? 0)));
           if (!percent) continue;
 
-          const base =
-            r.kind === "product_quantity"
-              ? items
-                  .filter((it) => {
-                    if (!it.product_id) return false;
-                    const targetMode = r.target_mode === "categories" ? "categories" : "products";
-                    if (targetMode === "categories") {
-                      const allowedCategories = (r.category_filters ?? [])
-                        .map((category) => String(category ?? "").trim().toLowerCase())
-                        .filter(Boolean);
-                      return allowedCategories.includes(categoryByProductId.get(it.product_id) ?? "");
-                    }
-
-                    const allowedProducts = (r.promotion_rule_products ?? [])
-                      .map((p) => p.product_id)
-                      .filter((id): id is string => !!id);
-                    return allowedProducts.includes(it.product_id);
-                  })
-                  .reduce((sum, it) => sum + it.unit_price * it.quantity, 0)
-              : totalBeforeDiscount;
+          const base = r.kind === "product_quantity"
+            ? discountedItems.reduce((sum, it) => sum + it.unit_price * it.quantity, 0)
+            : totalBeforeDiscount;
 
           if (!base) continue;
 
@@ -394,6 +380,9 @@ async function evaluatePromotionForCart(params: {
             discountAmount,
             kind: r.kind,
             targetMode: r.target_mode === "categories" ? "categories" : "products",
+            ...(r.kind === "product_quantity" && {
+              discountedProductIds: [...new Set(discountedItems.flatMap((item) => item.product_id ? [item.product_id] : []))],
+            }),
           } as AppliedPromotion;
         }
         return null;
@@ -505,6 +494,7 @@ async function checkoutSaleImpl(input: {
           target_mode: appliedPromotion.targetMode ?? null,
           percent: appliedPromotion.discountPercent,
           amount: appliedPromotion.discountAmount,
+          discounted_product_ids: appliedPromotion.discountedProductIds,
           total_before: totalBeforeDiscount,
           total_after: Math.max(0, Math.round((totalBeforeDiscount - appliedPromotion.discountAmount) * 100) / 100),
         },
@@ -594,6 +584,7 @@ async function checkoutSaleImpl(input: {
   const saleTotal = Math.round((netTotalBeforeSurcharge + priceAdjustmentAmount) * 100) / 100;
 
   let fiscal: Awaited<ReturnType<typeof emitFiscalVoucherForSale>> = null;
+  let fiscalError: string | null = null;
 
   const { data: fiscalConfig } = await supabase
     .from("business_fiscal_config")
@@ -622,6 +613,7 @@ async function checkoutSaleImpl(input: {
         });
       } catch (e) {
         console.warn("[checkoutSale] fiscal emission failed:", e);
+        fiscalError = e instanceof Error ? e.message : "Error al solicitar CAE";
       }
     }
   }
@@ -630,6 +622,7 @@ async function checkoutSaleImpl(input: {
     success: true as const,
     saleId,
     fiscal,
+    fiscalError,
     documentOutputMode:
       ((fiscalConfig as { document_output_mode?: "ticket" | "factura" | null } | null)?.document_output_mode ??
         "factura") as "ticket" | "factura",

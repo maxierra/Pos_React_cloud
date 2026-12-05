@@ -3,6 +3,7 @@
 import { cookies } from "next/headers";
 import { randomUUID } from "crypto";
 
+import type { FiscalCustomerData } from "@/features/billing/types";
 import { createMonitoredAction } from "@/lib/action-wrapper";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -49,6 +50,7 @@ async function createMercadoPagoPosQrImpl(input: {
     fiscal_enabled?: boolean;
   };
   issue_fiscal?: boolean;
+  fiscal_customer?: FiscalCustomerData | null;
 }) {
   const cookieStore = await cookies();
   const businessId = cookieStore.get("active_business_id")?.value;
@@ -144,6 +146,7 @@ async function createMercadoPagoPosQrImpl(input: {
     payment_details: {
       ...((input.payment_details as Record<string, unknown> | undefined) ?? {}),
       fiscal_enabled: input.issue_fiscal !== false,
+      ...(input.fiscal_customer && { fiscal_customer: input.fiscal_customer }),
     },
     expected_total: round2(input.amountArs),
     expires_at: expiresAt,
