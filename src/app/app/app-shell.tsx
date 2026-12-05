@@ -167,16 +167,16 @@ function formatSubscriptionDate(value?: string | null) {
 function NavLinks({
   navItems,
   pathname,
-  iconOnly,
+  desktop = false,
   onNavigate,
 }: {
   navItems: NavItem[];
   pathname: string;
-  iconOnly: boolean;
+  desktop?: boolean;
   onNavigate?: () => void;
 }) {
   return (
-    <nav className="grid gap-1">
+    <nav className={cn("grid gap-1", desktop && "grid-cols-[minmax(0,1fr)]")}>
       {navItems.map((item) => {
         const Icon = item.icon;
         const active = pathname === item.href || (item.href !== "/app" && pathname.startsWith(item.href));
@@ -190,10 +190,9 @@ function NavLinks({
               "group relative flex items-center gap-3 rounded-xl border border-transparent px-3 py-2 text-sm transition-all duration-200",
               "text-muted-foreground hover:-translate-y-px hover:border-white/50 hover:bg-white/60 hover:text-foreground hover:shadow-sm dark:hover:border-blue-300/15 dark:hover:bg-blue-400/10",
               active ? "border-blue-300/45 bg-gradient-to-r from-blue-500/15 to-violet-500/10 text-foreground shadow-[0_8px_24px_-16px_rgba(37,99,235,.8)] dark:border-blue-300/20 dark:from-blue-500/20 dark:to-violet-500/15" : "",
-              iconOnly ? "justify-center" : ""
+              desktop && "min-w-0 overflow-clip px-0 hover:translate-y-0 focus-visible:outline-2 focus-visible:-outline-offset-2"
             )}
-            title={iconOnly ? item.label : undefined}
-            aria-label={iconOnly ? item.label : undefined}
+            title={desktop ? item.label : undefined}
           >
             {active ? (
               <span className="absolute left-0 top-2 h-[calc(100%-16px)] w-1 rounded-r bg-[var(--pos-accent)]" />
@@ -201,20 +200,20 @@ function NavLinks({
             <Icon
               className={cn(
                 "size-4 shrink-0 transition-colors",
+                desktop && "absolute left-[19px]",
                 item.colorClass,
                 active ? "opacity-100" : "opacity-60 group-hover:opacity-100"
               )}
             />
-            {iconOnly ? null : (
-              <span
-                className={cn(
-                  "truncate transition-colors",
-                  active ? "font-semibold" : "text-muted-foreground"
-                )}
-              >
-                {item.label}
-              </span>
-            )}
+            <span
+              className={cn(
+                "min-w-0 truncate",
+                desktop && "pos-sidebar-label ml-[47px] mr-2",
+                active ? "font-semibold" : "text-muted-foreground"
+              )}
+            >
+              {item.label}
+            </span>
           </Link>
         );
       })}
@@ -227,7 +226,6 @@ export function AppShell({ children, business, user, cash, access, plan }: Props
   const router = useRouter();
   const { toggle: toggleTheme } = useTheme();
 
-  const [collapsed, setCollapsed] = React.useState(true);
   const [headerCollapsed, setHeaderCollapsed] = React.useState(false);
   const [operationalSummary, setOperationalSummary] = React.useState<OperationalSummary | null>(null);
   const [liveNow, setLiveNow] = React.useState<Date | null>(null);
@@ -472,7 +470,6 @@ export function AppShell({ children, business, user, cash, access, plan }: Props
           <NavLinks
             navItems={navItems}
             pathname={pathname}
-            iconOnly={false}
             onNavigate={() => setMobileNavOpen(false)}
           />
         </div>
@@ -510,65 +507,50 @@ export function AppShell({ children, business, user, cash, access, plan }: Props
       </div>
 
       <div className={cn("flex min-h-dvh w-full gap-4 px-0 py-0 md:px-3 md:py-4", focusMode && "gap-0 md:px-0 md:py-0")}>
-        <aside
-          className={cn(
-            "group/sidebar relative sticky top-4 hidden h-[calc(100dvh-2rem)] shrink-0 flex-col overflow-hidden rounded-[22px] border border-white/70 bg-[radial-gradient(circle_at_20%_0%,rgba(59,130,246,.13),transparent_30%),linear-gradient(180deg,rgba(248,250,255,.98),rgba(238,243,252,.96))] shadow-[0_22px_60px_-38px_rgba(30,64,175,.65)] backdrop-blur-xl transition-[width,box-shadow] duration-300 ease-out md:flex dark:border-blue-300/15 dark:bg-[radial-gradient(circle_at_20%_0%,rgba(59,130,246,.22),transparent_30%),linear-gradient(180deg,#111a2d,#0c1424)] dark:shadow-[0_24px_70px_-34px_rgba(37,99,235,.45)]",
-            collapsed ? "w-20" : "w-72",
-            focusMode && "md:hidden"
-          )}
-          onMouseEnter={() => setCollapsed(false)}
-          onMouseLeave={() => setCollapsed(true)}
-          onFocusCapture={() => setCollapsed(false)}
-          onBlurCapture={(event) => {
-            if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setCollapsed(true);
-          }}
-          aria-label="Navegación principal"
-        >
-          <div aria-hidden="true" className="pointer-events-none absolute -left-12 top-24 size-32 rounded-full bg-cyan-300/10 blur-2xl dark:bg-cyan-400/10" />
-          <div aria-hidden="true" className="pointer-events-none absolute -right-12 bottom-20 size-40 rounded-full bg-violet-400/10 blur-3xl dark:bg-violet-500/15" />
-          <div className="relative flex items-center justify-between gap-2 border-b border-blue-200/40 p-4 dark:border-blue-300/10">
-            <Link href="/app" className="flex min-w-0 items-center gap-3">
-              <span className="inline-flex size-10 items-center justify-center rounded-2xl bg-gradient-to-br from-emerald-400 to-cyan-500 text-slate-950 shadow-[0_10px_28px_-10px_rgba(16,185,129,.85)] ring-1 ring-white/50">
-                <ShoppingCart className="size-5" />
-              </span>
-              {collapsed ? null : (
-                <div className="min-w-0">
+        <div className={cn("pos-sidebar relative sticky top-4 z-30 hidden h-[calc(100dvh-2rem)] w-20 shrink-0 md:block", focusMode && "md:hidden")}>
+          <aside
+            className="pos-sidebar-panel absolute inset-y-0 left-0 flex flex-col overflow-clip rounded-[22px] border border-white/70 bg-[radial-gradient(circle_at_20%_0%,rgba(59,130,246,.13),transparent_30%),linear-gradient(180deg,rgba(248,250,255,.98),rgba(238,243,252,.96))] shadow-[0_22px_60px_-38px_rgba(30,64,175,.65)] backdrop-blur-xl dark:border-blue-300/15 dark:bg-[radial-gradient(circle_at_20%_0%,rgba(59,130,246,.22),transparent_30%),linear-gradient(180deg,#111a2d,#0c1424)] dark:shadow-[0_24px_70px_-34px_rgba(37,99,235,.45)]"
+            aria-label="Navegación principal"
+          >
+            <div aria-hidden="true" className="pointer-events-none absolute -left-12 top-24 size-32 rounded-full bg-cyan-300/10 blur-2xl dark:bg-cyan-400/10" />
+            <div aria-hidden="true" className="pointer-events-none absolute -right-12 bottom-20 size-40 rounded-full bg-violet-400/10 blur-3xl dark:bg-violet-500/15" />
+            <div className="relative flex w-72 items-center justify-between gap-2 border-b border-blue-200/40 px-[19px] py-4 dark:border-blue-300/10">
+              <Link href="/app" className="flex min-w-0 items-center gap-3">
+                <span className="inline-flex size-10 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-emerald-400 to-cyan-500 text-slate-950 shadow-[0_10px_28px_-10px_rgba(16,185,129,.85)] ring-1 ring-white/50">
+                  <ShoppingCart className="size-5" />
+                </span>
+                <div className="pos-sidebar-label min-w-0">
                   <div className="truncate text-sm font-semibold tracking-tight">{businessLabel}</div>
                   <div className="truncate text-xs text-muted-foreground">POS SaaS</div>
                 </div>
-              )}
-            </Link>
+              </Link>
 
-            {collapsed ? null : (
-              <span className="rounded-full border border-blue-300/20 bg-blue-500/10 px-2 py-1 text-[9px] font-bold uppercase tracking-wider text-blue-600 dark:text-blue-300">
+              <span className="pos-sidebar-label rounded-full border border-blue-300/20 bg-blue-500/10 px-2 py-1 text-[9px] font-bold uppercase tracking-wider text-blue-600 dark:text-blue-300">
                 Automático
               </span>
-            )}
-          </div>
+            </div>
 
-          <div className={cn("relative flex-1 overflow-y-auto p-2", collapsed ? "" : "p-3")}>
-            <NavLinks navItems={navItems} pathname={pathname} iconOnly={collapsed} />
-          </div>
+            <div className="relative flex-1 overflow-y-auto overflow-x-hidden p-3">
+              <NavLinks navItems={navItems} pathname={pathname} desktop />
+            </div>
 
-          <div className="relative border-t border-blue-200/40 bg-white/20 p-4 backdrop-blur dark:border-blue-300/10 dark:bg-blue-950/10">
-            <div className={cn("flex items-center gap-3", collapsed ? "justify-center" : "")}
-            >
-              <span className="inline-flex size-10 items-center justify-center overflow-hidden rounded-2xl border border-[var(--pos-border)] bg-[var(--pos-surface-2)] text-sm font-semibold text-muted-foreground">
-                {userAvatarSrc(user.avatar) ? (
-                  <Image
-                    src={userAvatarSrc(user.avatar)!}
-                    alt="avatar"
-                    width={40}
-                    height={40}
-                    className="size-10 object-cover"
-                    priority
-                  />
-                ) : (
-                  userInitials(user.email)
-                )}
-              </span>
-              {collapsed ? null : (
-                <div className="min-w-0">
+            <div className="relative border-t border-blue-200/40 bg-white/20 p-4 backdrop-blur dark:border-blue-300/10 dark:bg-blue-950/10">
+              <div className="flex w-64 items-center gap-3 pl-[3px]">
+                <span className="inline-flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-[var(--pos-border)] bg-[var(--pos-surface-2)] text-sm font-semibold text-muted-foreground">
+                  {userAvatarSrc(user.avatar) ? (
+                    <Image
+                      src={userAvatarSrc(user.avatar)!}
+                      alt="avatar"
+                      width={40}
+                      height={40}
+                      className="size-10 object-cover"
+                      priority
+                    />
+                  ) : (
+                    userInitials(user.email)
+                  )}
+                </span>
+                <div className="pos-sidebar-label min-w-0 whitespace-nowrap">
                   <div className="truncate text-sm font-medium">{user.email ?? "Usuario"}</div>
                   <div className="text-xs text-muted-foreground">
                     Plan: {plan?.label ?? "—"}
@@ -581,10 +563,10 @@ export function AppShell({ children, business, user, cash, access, plan }: Props
                     ) : null}
                   </div>
                 </div>
-              )}
+              </div>
             </div>
-          </div>
-        </aside>
+          </aside>
+        </div>
 
         <div className={cn("flex min-w-0 flex-1 flex-col gap-0 md:gap-4", focusMode && "md:gap-0")}>
           <header
