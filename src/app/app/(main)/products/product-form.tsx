@@ -9,6 +9,7 @@ import { BarcodeScanner } from "@/components/BarcodeScanner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { defaultProductVatCode, productVatOptions } from "@/app/app/(main)/products/product-vat";
 import type { BusinessType } from "@/lib/business-types";
 import { createClient } from "@/lib/supabase/browser";
 import { generateInternalEan13, INTERNAL_PRODUCT_DEFAULTS } from "@/lib/internal-barcode";
@@ -28,6 +29,7 @@ type ProductDefaults = {
   color?: string | null;
   cost?: number | null;
   price?: number | null;
+  iva_code?: string | null;
   expires_at?: string | null;
   sold_by_weight?: boolean | null;
   stock?: number | null;
@@ -45,6 +47,7 @@ type Props = {
   action: (formData: FormData) => void | Promise<void>;
   container?: boolean;
   canEditPrice?: boolean;
+  showProductVat?: boolean;
   canEditStock?: boolean;
   submitPulse?: boolean;
   modalDesign?: boolean;
@@ -119,6 +122,7 @@ export function ProductForm({
   action,
   container = true,
   canEditPrice = true,
+  showProductVat = false,
   canEditStock = true,
   submitPulse = false,
   modalDesign = false,
@@ -757,7 +761,30 @@ export function ProductForm({
               disabled={!canEditPrice}
             />
           </div>
+          {showProductVat ? (
+            <div className="grid gap-2 md:col-span-3">
+              <Label htmlFor="product-iva-code">Alícuota de IVA</Label>
+              <select
+                id="product-iva-code"
+                name="iva_code"
+                defaultValue={defaults?.id ? defaults.iva_code ?? "" : defaultProductVatCode}
+                disabled={!canEditPrice}
+                aria-describedby="product-iva-help"
+                className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                {defaults?.id ? <option value="">Sin configurar</option> : null}
+                {productVatOptions.map((option) => (
+                  <option key={option.value} value={option.value}>{option.label}</option>
+                ))}
+              </select>
+              <p id="product-iva-help" className="text-xs text-muted-foreground">
+                La alícuota se guarda por separado del precio de venta.
+              </p>
+            </div>
+          ) : null}
         </div>
+
+
 
         {!catalogStyle ? (
           <div className={cn("grid gap-4 md:grid-cols-3", modalDesign && "product-form-expiration")}>

@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { cookies } from "next/headers";
 
+import { productVatPilotEnabled } from "@/app/app/(main)/products/product-vat";
+
 import { ProductsClient } from "@/app/app/(main)/products/products-client";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { normalizeBusinessType } from "@/lib/business-types";
@@ -77,16 +79,18 @@ export default async function ProductsPage() {
     ? false
     : !(bizOnb as { onboarding_completed_at?: string | null } | null)?.onboarding_completed_at;
 
+  const showProductVat = productVatPilotEnabled(businessId);
   const products = await fetchAllPages<ProductRow>(async (from, to) =>
     await supabase
       .from("products")
       .select(
-        "id,name,image_path,image_url,barcode,scale_code,category,variant_group,size,color,price,cost,sold_by_weight,stock,stock_decimal,low_stock_threshold,low_stock_threshold_decimal,expires_at,active"
+        "id,name,image_path,image_url,barcode,scale_code,category,variant_group,size,color,price,cost,sold_by_weight,stock,stock_decimal,low_stock_threshold,low_stock_threshold_decimal,expires_at,active" + (showProductVat ? ",iva_code" : "")
       )
       .eq("business_id", businessId)
       .order("created_at", { ascending: false })
       // Supabase puede responder como maximo 1000 filas por request aunque pidamos mas.
       .range(from, to)
+      .overrideTypes<ProductRow[], { merge: false }>()
   );
 
   const guideProductStep = onboardingIncomplete && products.length === 0;
@@ -119,6 +123,7 @@ export default async function ProductsPage() {
 
       <ProductsClient
         products={products}
+        showProductVat={showProductVat}
         business={{
           name: ((bizOnb as BusinessSummary | null)?.name ?? "").trim() || null,
           address: ((bizOnb as BusinessSummary | null)?.address ?? "").trim() || null,

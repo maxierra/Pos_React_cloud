@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { cookies } from "next/headers";
 
+import { productVatPilotEnabled } from "@/app/app/(main)/products/product-vat";
+
 import { updateProduct } from "@/app/app/(main)/products/actions";
 import { ProductForm } from "@/app/app/(main)/products/product-form";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -17,6 +19,7 @@ type ProductRow = {
   scale_code: string | null;
   category: string | null;
   price: number;
+  iva_code?: string | null;
   cost: number;
   expires_at: string | null;
   sold_by_weight: boolean;
@@ -51,15 +54,17 @@ export default async function EditProductPage({ params }: Props) {
     );
   }
 
+  const showProductVat = productVatPilotEnabled(businessId);
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("products")
     .select(
-      "id,name,barcode,scale_code,category,price,cost,expires_at,sold_by_weight,stock,stock_decimal,low_stock_threshold,low_stock_threshold_decimal,active"
+      "id,name,barcode,scale_code,category,price,cost,expires_at,sold_by_weight,stock,stock_decimal,low_stock_threshold,low_stock_threshold_decimal,active" + (showProductVat ? ",iva_code" : "")
     )
     .eq("id", id)
     .eq("business_id", businessId)
-    .single();
+    .single()
+    .overrideTypes<ProductRow, { merge: false }>();
 
   if (error || !data) {
     return (
@@ -79,7 +84,7 @@ export default async function EditProductPage({ params }: Props) {
     );
   }
 
-  const p = data as ProductRow;
+  const p = data;
 
   return (
     <div className="mx-auto w-full max-w-5xl px-4 py-10">
@@ -93,6 +98,7 @@ export default async function EditProductPage({ params }: Props) {
           title={p.name}
           description="El precio de venta se recalcula en base a costo y margen."
           defaults={p}
+          showProductVat={showProductVat}
           action={updateProduct}
         />
 

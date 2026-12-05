@@ -34,6 +34,7 @@ type ProductRow = {
   size: string | null;
   color: string | null;
   price: string | number;
+  iva_code?: string | null;
   cost: string | number;
   sold_by_weight: boolean;
   stock: number;
@@ -46,6 +47,7 @@ type ProductRow = {
 
 type Props = {
   products: ProductRow[];
+  showProductVat?: boolean;
   business?: {
     name: string | null;
     address: string | null;
@@ -427,6 +429,7 @@ function findProductByScannedCode(products: ProductRow[], raw: string): ProductR
 
 export function ProductsClient({
   products,
+  showProductVat = false,
   business,
   businessType = "retail",
   canEditPrice = true,
@@ -1290,6 +1293,7 @@ export function ProductsClient({
                   {isMobileAssist ? (
                     <ProductCreateMobileWizard
                       action={onCreate}
+                      showProductVat={showProductVat}
                       canEditPrice={canEditPrice}
                       canEditStock={canEditStock}
                       onDuplicateBarcode={notifyDuplicateBarcode}
@@ -1301,6 +1305,7 @@ export function ProductsClient({
                       description={undefined}
                       container={false}
                       action={onCreate}
+                      showProductVat={showProductVat}
                       canEditPrice={canEditPrice}
                       canEditStock={canEditStock}
                       submitPulse={showCreateFormSpotlight && createGuidePhase === "submit"}
@@ -1378,6 +1383,7 @@ export function ProductsClient({
                       color: editProduct.color,
                       cost: Number(editProduct.cost),
                       price: Number(editProduct.price),
+                      iva_code: editProduct.iva_code,
                       expires_at: editProduct.expires_at,
                       sold_by_weight: editProduct.sold_by_weight,
                       stock: Number(editProduct.stock),
@@ -1387,6 +1393,7 @@ export function ProductsClient({
                       active: editProduct.active,
                     }}
                     action={onUpdate}
+                    showProductVat={showProductVat}
                     canEditPrice={canEditPrice}
                     canEditStock={canEditStock}
                   />

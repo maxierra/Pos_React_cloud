@@ -1,6 +1,8 @@
 "use server";
 
 import { cookies } from "next/headers";
+
+import { defaultProductVatCode, productVatPilotEnabled, productVatOptions } from "@/app/app/(main)/products/product-vat";
 import { revalidatePath } from "next/cache";
 
 import { createMonitoredAction } from "@/lib/action-wrapper";
@@ -108,6 +110,14 @@ async function deleteProductImage(path: string | null | undefined) {
   }
 }
 
+function parseProductVatCode(value: FormDataEntryValue | null): string | null {
+  if (value === null || value === "") return null;
+  if (typeof value !== "string" || !productVatOptions.some((option) => option.value === value)) {
+    throw new Error("Alícuota de IVA inválida.");
+  }
+  return value;
+}
+
 async function createProductImpl(formData: FormData) {
   const cookieStore = await cookies();
   const businessId = getActiveBusinessId(cookieStore);
@@ -125,6 +135,9 @@ async function createProductImpl(formData: FormData) {
   const baseCategory = toNullableText(formData.get("category"));
   const baseCost = toNumber(formData.get("cost"));
   const basePrice = toNumber(formData.get("price"));
+  const vatFields = productVatPilotEnabled(businessId)
+    ? { iva_code: parseProductVatCode(formData.get("iva_code")) ?? defaultProductVatCode }
+    : {};
   const baseActive = String(formData.get("active") ?? "") !== "off";
   const baseStock = soldByWeight ? 0 : Math.trunc(toNumber(formData.get("stock")));
   const baseStockDecimal = soldByWeight ? toNumber(formData.get("stock_decimal")) : 0;
@@ -204,6 +217,7 @@ async function createProductImpl(formData: FormData) {
         image_url: null,
         cost: baseCost,
         price: basePrice,
+        ...vatFields,
         expires_at: null,
         sold_by_weight: false,
         stock: baseStock,
@@ -248,6 +262,7 @@ async function createProductImpl(formData: FormData) {
     color: toNullableText(formData.get("color")),
     cost: baseCost,
     price: basePrice,
+    ...vatFields,
     expires_at: toNullableDate(formData.get("expires_at")),
     sold_by_weight: soldByWeight,
     stock: baseStock,
@@ -439,14 +454,19 @@ async function updateProductImpl(formData: FormData) {
     low_stock_threshold: number;
     low_stock_threshold_decimal: number | string;
     scale_code: string | null;
+    iva_code?: string | null;
   };
 
   const exStockDec = Number(ex.stock_decimal);
   const exMinDec = Number(ex.low_stock_threshold_decimal);
 
   // Nuevos valores propuestos
-  const nextCost = toNumber(formData.get("cost"));
-  const nextPrice = toNumber(formData.get("price"));
+  const nextCost = formData.has("cost") ? toNumber(formData.get("cost")) : Number(ex.cost);
+  const nextPrice = formData.has("price") ? toNumber(formData.get("price")) : Number(ex.price);
+  const submittedVat = productVatPilotEnabled(businessId) ? formData.get("iva_code") : null;
+  const vatCode = parseProductVatCode(submittedVat);
+  const vatChanged = submittedVat !== null && vatCode !== (ex.iva_code ?? null);
+  if (vatChanged && !userId) throw new Error("not_authenticated");
 
   let stock: number;
   let stock_decimal: number;
@@ -475,48 +495,6 @@ async function updateProductImpl(formData: FormData) {
       : Number(ex.low_stock_threshold);
   }
 
-  const scale_code = formData.has("scale_code")
-    ? toNullableScaleCode(formData.get("scale_code"))
-    : ex.scale_code;
-  const currentImagePath = (beforeRow as { image_path?: string | null }).image_path ?? null;
-  const currentImageUrl = (beforeRow as { image_url?: string | null }).image_url ?? null;
-  const nextImage = image ? await uploadProductImage({ businessId, productId: id, file: image }) : null;
-  if (image && currentImagePath && currentImagePath !== nextImage?.imagePath) {
-    await deleteProductImage(currentImagePath);
-  }
-
-  const { data: afterRow, error } = await supabase
-    .from("products")
-    .update({
-      name,
-      image_path: nextImage?.imagePath ?? currentImagePath,
-      image_url: nextImage?.imageUrl ?? currentImageUrl,
-      barcode: toNullableText(formData.get("barcode")),
-      scale_code,
-      category: toNullableText(formData.get("category")),
-      variant_group: toNullableText(formData.get("variant_group")),
-      size: toNullableText(formData.get("size")),
-      color: toNullableText(formData.get("color")),
-      cost: toNumber(formData.get("cost")),
-      price: toNumber(formData.get("price")),
-      expires_at: toNullableDate(formData.get("expires_at")),
-      sold_by_weight: soldByWeight,
-      stock,
-      stock_decimal,
-      low_stock_threshold,
-      low_stock_threshold_decimal,
-      active: String(formData.get("active") ?? "") !== "off",
-      updated_at: new Date().toISOString(),
-    })
-    .eq("id", id)
-    .eq("business_id", businessId)
-    .select("*")
-    .single();
-
-  if (error) {
-    throw new Error(error.message);
-  }
-
   // Validar permisos finos para cambios en precio/stock (solo para empleados que no son dueño)
   if (userId) {
     const { data: membership } = await supabase
@@ -539,13 +517,56 @@ async function updateProductImpl(formData: FormData) {
         low_stock_threshold !== Number(ex.low_stock_threshold) ||
         low_stock_threshold_decimal !== Number(ex.low_stock_threshold_decimal);
 
-      if (priceChanged && perms.products_edit_price !== true) {
+      if ((priceChanged || vatChanged) && perms.products_edit_price !== true) {
         throw new Error("forbidden_edit_price");
       }
       if (stockChanged && perms.products_edit_stock !== true) {
         throw new Error("forbidden_edit_stock");
       }
     }
+  }
+
+  const scale_code = formData.has("scale_code")
+    ? toNullableScaleCode(formData.get("scale_code"))
+    : ex.scale_code;
+  const currentImagePath = (beforeRow as { image_path?: string | null }).image_path ?? null;
+  const currentImageUrl = (beforeRow as { image_url?: string | null }).image_url ?? null;
+  const nextImage = image ? await uploadProductImage({ businessId, productId: id, file: image }) : null;
+  if (image && currentImagePath && currentImagePath !== nextImage?.imagePath) {
+    await deleteProductImage(currentImagePath);
+  }
+
+  const { data: afterRow, error } = await supabase
+    .from("products")
+    .update({
+      name,
+      image_path: nextImage?.imagePath ?? currentImagePath,
+      image_url: nextImage?.imageUrl ?? currentImageUrl,
+      barcode: toNullableText(formData.get("barcode")),
+      scale_code,
+      category: toNullableText(formData.get("category")),
+      variant_group: toNullableText(formData.get("variant_group")),
+      size: toNullableText(formData.get("size")),
+      color: toNullableText(formData.get("color")),
+      ...(nextCost !== Number(ex.cost) && { cost: nextCost }),
+      ...(nextPrice !== Number(ex.price) && { price: nextPrice }),
+      ...(vatChanged && { iva_code: vatCode }),
+      expires_at: toNullableDate(formData.get("expires_at")),
+      sold_by_weight: soldByWeight,
+      stock,
+      stock_decimal,
+      low_stock_threshold,
+      low_stock_threshold_decimal,
+      active: String(formData.get("active") ?? "") !== "off",
+      updated_at: new Date().toISOString(),
+    })
+    .eq("id", id)
+    .eq("business_id", businessId)
+    .select("*")
+    .single();
+
+  if (error) {
+    throw new Error(error.message);
   }
 
   const { error: activityErr } = await supabase.rpc("record_product_change_activity", {

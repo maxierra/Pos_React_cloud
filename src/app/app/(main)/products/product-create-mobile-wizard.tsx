@@ -11,6 +11,7 @@ import { Label } from "@/components/ui/label";
 import { generateInternalEan13, INTERNAL_PRODUCT_DEFAULTS } from "@/lib/internal-barcode";
 import { normalizeScaleCode } from "@/lib/scale-barcode";
 import { cn } from "@/lib/utils";
+import { defaultProductVatCode, productVatOptions } from "@/app/app/(main)/products/product-vat";
 import { createClient } from "@/lib/supabase/browser";
 
 const STEPS = 5;
@@ -45,6 +46,7 @@ type PreloadRow = {
 type Props = {
   action: (formData: FormData) => void | Promise<void>;
   canEditPrice?: boolean;
+  showProductVat?: boolean;
   canEditStock?: boolean;
   onDuplicateBarcode?: (barcode: string) => boolean;
 };
@@ -52,6 +54,7 @@ type Props = {
 export function ProductCreateMobileWizard({
   action,
   canEditPrice = true,
+  showProductVat = false,
   canEditStock = true,
   onDuplicateBarcode,
 }: Props) {
@@ -70,6 +73,7 @@ export function ProductCreateMobileWizard({
   const [costInput, setCostInput] = React.useState("0");
   const [marginInput, setMarginInput] = React.useState("0");
   const [priceInput, setPriceInput] = React.useState("0");
+  const [vatCode, setVatCode] = React.useState<string>(defaultProductVatCode);
   const [lastEdited, setLastEdited] = React.useState<"margin" | "price">("margin");
 
   const [stockInput, setStockInput] = React.useState("100");
@@ -268,6 +272,7 @@ export function ProductCreateMobileWizard({
     fd.set("sold_by_weight", soldByWeight ? "on" : "off");
     fd.set("cost", costInput);
     fd.set("price", priceInput);
+    if (showProductVat) fd.set("iva_code", vatCode);
     fd.set("expires_at", expiresAtInput.trim());
     fd.set("active", activeProduct ? "on" : "off");
     if (soldByWeight) {
@@ -290,6 +295,8 @@ export function ProductCreateMobileWizard({
     soldByWeight,
     costInput,
     priceInput,
+    showProductVat,
+    vatCode,
     expiresAtInput,
     activeProduct,
     stockDecimalInput,
@@ -533,6 +540,23 @@ export function ProductCreateMobileWizard({
                 className="h-14 rounded-xl border-blue-200 bg-blue-50 text-xl font-extrabold text-blue-700 dark:border-blue-900 dark:bg-blue-950/40 dark:text-blue-300"
               />
             </div>
+            {showProductVat ? (
+              <div className="space-y-2">
+                <Label htmlFor="wiz-iva-code">Alícuota de IVA</Label>
+                <select
+                  id="wiz-iva-code"
+                  value={vatCode}
+                  onChange={(event) => setVatCode(event.target.value)}
+                  disabled={!canEditPrice}
+                  className="h-12 w-full rounded-xl border border-input bg-background px-3 text-sm"
+                >
+                  {productVatOptions.map((option) => (
+                    <option key={option.value} value={option.value}>{option.label}</option>
+                  ))}
+                </select>
+                <p className="text-xs text-muted-foreground">La alícuota se guarda por separado del precio de venta.</p>
+              </div>
+            ) : null}
           </div>
         ) : null}
 
