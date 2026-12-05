@@ -4,16 +4,13 @@ import * as React from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
   BadgeCheck,
-  Check,
   ChevronDown,
   Cloud,
   Clock,
   Copy,
-  Crown,
   Headphones,
   HelpCircle,
   LockKeyhole,
-  Loader2,
   Mail,
   MessageCircle,
   Phone,
@@ -25,6 +22,7 @@ import { toast } from "sonner";
 
 import { startMercadoPagoCheckout } from "@/app/app/subscription/actions";
 import { Button } from "@/components/ui/button";
+import { SubscriptionPlanCards, type PlanKey, type SubscriptionPlans } from "@/components/subscription-plan-cards";
 import { TrialCountdown } from "@/components/trial-countdown";
 import { parseDbTimestamptzToDate } from "@/lib/parse-db-timestamp";
 import { businessHasAppAccess, type SubscriptionRow } from "@/lib/subscription";
@@ -39,90 +37,14 @@ export type ManualContactProps = {
   transferNote: string;
 };
 
-type PlanKey = "monthly" | "semester" | "annual";
-
-type PlanConfig = {
-  amount: number;
-  currency: string;
-  title: string;
-  days: number;
-  planKey: PlanKey;
-};
-
 type Props = {
   businessId: string;
   subscription: SubscriptionRow | null;
-  plans: {
-    monthly: PlanConfig;
-    semester: PlanConfig;
-    annual: PlanConfig;
-  };
+  plans: SubscriptionPlans;
   loadError?: string | null;
   mercadoPagoConfigured: boolean;
   manualContact: ManualContactProps;
 };
-
-const PLAN_FEATURES = ["Punto de venta y caja", "Productos y stock", "Ventas e informes", "Actualizaciones incluidas"];
-
-const PLAN_UI: Record<
-  PlanKey,
-  {
-    name: string;
-    periodLabel: string;
-    badge: string;
-    accent: string;
-    ring: string;
-    surface: string;
-    button: string;
-    chip: string;
-    Icon: typeof Clock;
-  }
-> = {
-  monthly: {
-    name: "Plan Mensual",
-    periodLabel: "Pago mes a mes, sin compromiso",
-    badge: "Flexible",
-    accent: "text-sky-950 dark:text-sky-50",
-    ring: "border-sky-300/70 dark:border-sky-700/70",
-    surface:
-      "from-white via-sky-50/80 to-cyan-50/70 dark:from-slate-950 dark:via-sky-950/40 dark:to-cyan-950/30",
-    button: "bg-sky-600 text-white hover:bg-sky-700 dark:bg-sky-500 dark:text-white dark:hover:bg-sky-400",
-    chip: "bg-sky-100 text-sky-800 dark:bg-sky-900/70 dark:text-sky-100",
-    Icon: Clock,
-  },
-  semester: {
-    name: "Plan Semestral",
-    periodLabel: "Ahorra y paga menos por mes",
-    badge: "Más elegido",
-    accent: "text-white",
-    ring: "border-cyan-300/80 dark:border-cyan-300/70",
-    surface:
-      "from-[#087fe8] via-[#075dcc] to-[#123b78] dark:from-[#087fe8] dark:via-[#075dcc] dark:to-[#123b78]",
-    button: "bg-white text-blue-700 hover:bg-blue-50 dark:bg-white dark:text-blue-700 dark:hover:bg-blue-50",
-    chip: "bg-white/90 text-emerald-700",
-    Icon: BadgeCheck,
-  },
-  annual: {
-    name: "Plan Anual",
-    periodLabel: "El mejor valor del año",
-    badge: "Mejor valor",
-    accent: "text-amber-950 dark:text-amber-50",
-    ring: "border-amber-300/80 dark:border-amber-700/70",
-    surface:
-      "from-amber-50 via-white to-orange-50 dark:from-amber-950/40 dark:via-slate-950 dark:to-orange-950/30",
-    button: "bg-amber-500 hover:bg-amber-600 dark:bg-amber-400 dark:hover:bg-amber-300 text-slate-950",
-    chip: "bg-amber-100 text-amber-800 dark:bg-amber-900/70 dark:text-amber-100",
-    Icon: Crown,
-  },
-};
-
-function moneyAr(value: number) {
-  return new Intl.NumberFormat("es-AR", {
-    style: "currency",
-    currency: "ARS",
-    maximumFractionDigits: 0,
-  }).format(value);
-}
 
 export function SubscriptionClient({
   businessId,
@@ -197,28 +119,6 @@ export function SubscriptionClient({
     isActive && subscription?.current_period_end
       ? parseDbTimestamptzToDate(subscription.current_period_end)
       : null;
-
-  const planCards = React.useMemo(() => {
-    const monthlyBase = plans.monthly.amount;
-
-    return ([plans.monthly, plans.semester, plans.annual] as const).map((plan) => {
-      const months = Math.max(1, Math.round(plan.days / 30));
-      const regularTotal = monthlyBase * months;
-      const savings = Math.max(0, regularTotal - plan.amount);
-      const discountPercent = regularTotal > 0 ? Math.round((savings / regularTotal) * 100) : 0;
-      const monthlyEquivalent = plan.amount / months;
-
-      return {
-        ...plan,
-        months,
-        regularTotal,
-        savings,
-        discountPercent,
-        monthlyEquivalent,
-        ui: PLAN_UI[plan.planKey],
-      };
-    });
-  }, [plans]);
 
   const onPayPlan = React.useCallback(async (planKey: PlanKey) => {
     setLoadingPlan(planKey);
@@ -351,95 +251,22 @@ export function SubscriptionClient({
         <div className="text-center sm:text-left">
           <h3 className="text-2xl font-black tracking-tight text-foreground">Elegí tu plan</h3>
           <p className="mt-0.5 text-sm text-muted-foreground">
-            Elige la opcion que mejor se adapte a tu ritmo. Todos los planes incluyen las mismas funciones.
+            Todos los planes incluyen las mismas funciones. Compará el costo de cada período.
           </p>
         </div>
 
-        <div className="grid gap-5 pt-2 lg:grid-cols-3">
-            {planCards.map((plan) => {
-              const isLoading = loadingPlan === plan.planKey;
-              const Icon = plan.ui.Icon;
-
-              return (
-                <article
-                  key={plan.planKey}
-                  className={cn(
-                    "relative flex min-h-[445px] flex-col overflow-hidden rounded-[28px] border bg-gradient-to-br p-6 shadow-[0_22px_65px_-32px_rgba(15,23,42,0.42)] transition-transform duration-200",
-                    plan.ui.ring,
-                    plan.ui.surface,
-                    plan.planKey === "semester" ? "lg:-translate-y-3 lg:scale-[1.02]" : ""
-                  )}
-                >
-                  {plan.planKey !== "monthly" ? (
-                    <div className={cn("absolute right-0 top-0 flex h-20 w-28 flex-col items-center justify-center rounded-bl-[60px] text-center", plan.planKey === "semester" ? "bg-emerald-400 text-white" : "bg-emerald-100 text-emerald-800")}>
-                      <span className="text-[10px] font-bold uppercase">Ahorrás</span>
-                      <strong className="text-2xl leading-none">{plan.discountPercent}%</strong>
-                    </div>
-                  ) : null}
-                  <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-transparent via-white/70 to-transparent opacity-70" />
-                  <div className="flex items-start justify-between gap-3">
-                    <div>
-                      {plan.planKey === "semester" ? <span className={cn("inline-flex items-center rounded-full px-3 py-1 text-[10px] font-bold uppercase tracking-[0.18em]", plan.ui.chip)}>{plan.ui.badge}</span> : null}
-                      <span className={cn("mt-4 flex size-10 items-center justify-center rounded-xl", plan.planKey === "semester" ? "bg-cyan-300/15 text-cyan-200" : plan.planKey === "annual" ? "bg-amber-100 text-amber-500" : "bg-blue-100 text-blue-600")}><Icon className="size-5" /></span>
-                      <h4 className={cn("mt-3 text-2xl font-black tracking-tight", plan.ui.accent)}>{plan.ui.name}</h4>
-                      <p className={cn("mt-1 text-sm", plan.planKey === "semester" ? "text-blue-100" : "text-muted-foreground")}>{plan.ui.periodLabel}</p>
-                    </div>
-                  </div>
-
-                  <div className="mt-6">
-                    <div className="flex flex-wrap items-end gap-x-2 gap-y-1">
-                      <span className={cn("text-4xl font-black tabular-nums tracking-tight", plan.ui.accent)}>
-                        {moneyAr(plan.amount)}
-                      </span>
-                      <span className={cn("pb-1 text-sm font-semibold", plan.planKey === "semester" ? "text-blue-100" : "text-muted-foreground")}>
-                        / {plan.planKey === "monthly" ? "mes" : plan.planKey === "semester" ? "6 meses" : "año"}
-                      </span>
-                    </div>
-                    {plan.planKey === "monthly" ? <p className="mt-2 text-sm text-muted-foreground">Renovación mensual</p> : null}
-                  </div>
-
-                  {plan.planKey !== "monthly" ? <div className={cn("mt-4 rounded-xl px-3 py-2 text-sm font-bold", plan.planKey === "semester" ? "bg-cyan-300/20 text-white" : "bg-emerald-100 text-emerald-900")}>Equivale a {moneyAr(plan.monthlyEquivalent)} por mes</div> : null}
-
-                  <ul className="mt-5 space-y-2 border-t border-white/50 pt-5 text-sm dark:border-white/10">
-                    {PLAN_FEATURES.map((f) => (
-                      <li key={f} className={cn("flex items-center gap-2", plan.planKey === "semester" ? "text-white" : "text-foreground/85")}>
-                        <Check className={cn("size-4", plan.planKey === "semester" ? "text-[#39ff14]" : "text-emerald-600")} strokeWidth={3} />
-                        <span>{f}</span>
-                      </li>
-                    ))}
-                  </ul>
-
-                  <Button
-                    type="button"
-                    disabled={isLoading}
-                    onClick={() => {
-                      if (!mercadoPagoConfigured) {
-                        document.getElementById("subscription-manual")?.scrollIntoView({ behavior: "smooth", block: "start" });
-                        return;
-                      }
-                      void onPayPlan(plan.planKey);
-                    }}
-                    className={cn(
-                      "mt-auto h-11 w-full rounded-2xl text-sm font-semibold shadow-lg transition",
-                      plan.ui.button,
-                      plan.planKey === "annual" && "shadow-amber-950/10"
-                    )}
-                  >
-                    {isLoading ? (
-                      <>
-                        <Loader2 className="mr-2 size-4 animate-spin" />
-                        Procesando...
-                      </>
-                    ) : mercadoPagoConfigured ? (
-                      `Elegir ${plan.ui.name}`
-                    ) : (
-                      "Ver opciones de pago"
-                    )}
-                  </Button>
-                </article>
-              );
-            })}
-        </div>
+        <SubscriptionPlanCards
+          plans={plans}
+          loadingPlan={loadingPlan}
+          paymentConfigured={mercadoPagoConfigured}
+          onChoosePlan={(planKey) => {
+            if (!mercadoPagoConfigured) {
+              document.getElementById("subscription-manual")?.scrollIntoView({ behavior: "smooth", block: "start" });
+              return;
+            }
+            void onPayPlan(planKey);
+          }}
+        />
       </section>
 
       <section className="grid overflow-hidden rounded-3xl border border-blue-200/70 bg-white/80 shadow-[0_18px_50px_-34px_rgba(30,64,175,.45)] backdrop-blur-xl sm:grid-cols-2 lg:grid-cols-4 dark:border-blue-300/20 dark:bg-[#101a2e]/90">

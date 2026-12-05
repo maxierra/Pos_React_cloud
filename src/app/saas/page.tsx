@@ -4,12 +4,10 @@ import Link from "next/link";
 import {
   BarChart3,
   Boxes,
-  CalendarDays,
   Check,
   ChevronRight,
   CircleDollarSign,
   Cloud,
-  Crown,
   Gift,
   Headphones,
   MonitorSmartphone,
@@ -22,6 +20,7 @@ import {
 } from "lucide-react";
 
 import { getAllPlansConfig } from "@/app/app/subscription/actions";
+import { SubscriptionPlanCards } from "@/components/subscription-plan-cards";
 import { MobileSalesVideo } from "./mobile-sales-video";
 import "./saas.css";
 import "./saas-mobile-showcase.css";
@@ -163,19 +162,9 @@ const googleReviews = [
   },
 ] as const;
 
-function money(value: number) {
-  return new Intl.NumberFormat("es-AR", {
-    style: "currency",
-    currency: "ARS",
-    maximumFractionDigits: 0,
-  }).format(value);
-}
-
 export default async function SaasLandingPage() {
   const plans = await getAllPlansConfig();
   const trialDays = Number.parseInt(process.env.SAAS_TRIAL_DAYS ?? process.env.NEXT_PUBLIC_TRIAL_DAYS ?? "7", 10) || 7;
-  const checkoutHref = (plan: "monthly" | "semester" | "annual") =>
-    `/auth/register?from=saas&plan=${plan}`;
 
   return (
     <div className="saas-page">
@@ -414,16 +403,11 @@ export default async function SaasLandingPage() {
         <section className="saas-section saas-plans" id="precio">
           <div className="saas-wrap">
             <div className="saas-plans-hero">
-              <div className="saas-plans-copy"><p className="saas-plans-label">Planes Tienda360</p><h2>Elegí el plan ideal<br />para <em>tu comercio</em></h2><p>Probá todas las funciones sin costo, y luego continuá con el plan que mejor se adapte a tu negocio.</p></div>
+              <div className="saas-plans-copy"><p className="saas-plans-label">Planes Tienda360</p><h2>Planes para<br /><em>tu comercio</em></h2><p>Consultá los precios y ahorros de cada plan. Por ahora podés empezar con la prueba gratuita.</p></div>
               <div className="saas-plans-visual" aria-hidden="true"><div className="saas-plans-monitor"><Image src="/images/saas-desktop/punto-de-venta.png" alt="" fill sizes="480px" /></div><div className="saas-plans-stand" /><div className="saas-plans-plant"><i /><i /><i /><b /></div></div>
             </div>
             <div className="saas-plans-benefits"><span><Rocket /> Activación inmediata</span><span><Cloud /> Todas las funciones</span><span><ShieldCheck /> Seguro y confiable</span><span><Headphones /> Soporte en español</span></div>
-            <div className="saas-plans-grid">
-              <article className="saas-plan-card saas-plan-free"><div className="saas-plan-top"><span><Rocket /></span><b>Prueba gratis</b></div><h3>Plan Gratis</h3><p>Probá Tienda360 sin compromiso.</p><div className="saas-plan-trial"><CalendarDays /><strong>{trialDays} días</strong><small>con todas las funciones</small></div><ul><li><Check /> Ventas y caja</li><li><Check /> Productos y stock</li><li><Check /> Facturación ARCA</li><li><Check /> Reportes y estadísticas</li><li><Check /> Soporte durante la prueba</li></ul><Link href="/auth/register?from=saas">▶&nbsp; Probar gratis por {trialDays} días</Link></article>
-              <article className="saas-plan-card"><div className="saas-plan-top"><span><CalendarDays /></span></div><h3>Plan Mensual</h3><p>Ideal para comenzar, sin permanencia.</p><div className="saas-plan-price"><strong>{money(plans.monthly.amount)}</strong><small>/ mes</small></div><ul><li><Check /> Todas las funciones</li><li><Check /> Actualizaciones incluidas</li><li><Check /> Soporte técnico</li><li><Check /> Sin contrato</li></ul><a href={checkoutHref("monthly")}>Elegir Plan Mensual</a></article>
-              <article className="saas-plan-card saas-plan-featured"><div className="saas-plan-top"><span><Crown /></span><b>Más elegido</b></div><h3>Plan Semestral</h3><p>Ahorrá y pagá menos por mes.</p><div className="saas-plan-price"><strong>{money(plans.semester.amount)}</strong><small>/ 6 meses</small></div><div className="saas-plan-equivalent">Equivale a {money(plans.semester.amount / 6)} por mes</div><ul><li><Check /> Todas las funciones</li><li><Check /> Actualizaciones incluidas</li><li><Check /> Soporte prioritario</li><li><Check /> Mayor ahorro</li></ul><a href={checkoutHref("semester")}>Elegir Plan Semestral</a></article>
-              <article className="saas-plan-card saas-plan-annual"><div className="saas-plan-top"><span><ShieldCheck /></span></div><h3>Plan Anual</h3><p>El mejor valor del año.</p><div className="saas-plan-price"><strong>{money(plans.annual.amount)}</strong><small>/ año</small></div><div className="saas-plan-equivalent">Equivale a {money(plans.annual.amount / 12)} por mes</div><ul><li><Check /> Todas las funciones</li><li><Check /> Actualizaciones incluidas</li><li><Check /> Soporte prioritario</li><li><Check /> Máximo ahorro</li></ul><a href={checkoutHref("annual")}>Elegir Plan Anual</a></article>
-            </div>
+            <SubscriptionPlanCards plans={plans} showFeatures demo={{ days: trialDays, href: "/auth/register?from=saas" }} />
             <div className="saas-plans-footer"><span><Rocket /><b>Todas las funciones</b><small>desde el primer día</small></span><span><Cloud /><b>Actualizaciones constantes</b><small>sin costo adicional</small></span><span><Headphones /><b>Soporte técnico</b><small>acompañamiento real</small></span><span><ShieldCheck /><b>Tus datos seguros</b><small>con respaldo en la nube</small></span></div>
           </div>
         </section>
