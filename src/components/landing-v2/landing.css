@@ -227,10 +227,20 @@
 .lp-demo-access-box dd { margin: 1px 0 0; color: #ffaaaa; font: 800 clamp(23px, 2.55vw, 36px)/1.05 ui-monospace, Consolas, monospace }
 
 .lp-offer#demo { scroll-margin-top: 90px }
-.lp-offer-device-notice { display: flex; align-items: flex-start; gap: 10px; color: #e1f6eb }
-.lp-offer-device-notice svg { width: 20px; height: 20px; flex: none; color: var(--offer-mint) }
-.lp-offer-device-notice p { margin: 0; font-size: 14px; line-height: 1.4 }
-.lp-offer-device-notice span { display: block; margin-top: 3px; color: #c8e1d5; font-size: 13px }
+.lp-offer-device-notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin-top: 14px;
+  padding: 13px;
+  border: 1px solid #f5cd67;
+  border-radius: 12px;
+  background: #fff0ba;
+  color: #2f210a;
+}
+.lp-offer-device-notice svg { width: 24px; height: 24px; flex: none }
+.lp-offer-device-notice p { margin: 0; font-size: 17px; line-height: 1.3 }
+.lp-offer-device-notice span { display: block; margin-top: 5px; font-size: 14px; line-height: 1.45 }
 
 .lp-offer-benefits {
   display: grid;

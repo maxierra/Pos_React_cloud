@@ -53,6 +53,15 @@ export function LandingHero({ softwarePrice, canDownloadDemo }: LandingHeroProps
 
             <article className="lp-offer lp-offer-demo" id="demo">
               <h2>3 días gratis</h2>
+              {!canDownloadDemo && (
+                <div className="lp-offer-device-notice">
+                  <Monitor aria-hidden="true" />
+                  <p>
+                    <strong>Descarga solo para PC con Windows</strong>
+                    <span>Abrí esta misma página en tu PC con Windows 10 u 11 y tocá <b>Descargar demo</b>.</span>
+                  </p>
+                </div>
+              )}
               <ul>
                 <li><Check aria-hidden="true" />Windows 10 y 11 · Sin tarjeta</li>
                 <li><Check aria-hidden="true" />Conservá tus datos al activar la licencia</li>
@@ -64,14 +73,7 @@ export function LandingHero({ softwarePrice, canDownloadDemo }: LandingHeroProps
                   <div><dt>Clave</dt><dd>{landingConfig.demoPassword}</dd></div>
                 </dl>
               </div>
-              <div className="lp-offer-actions">
-                {canDownloadDemo ? <DemoDownloadLink /> : (
-                  <div className="lp-offer-device-notice">
-                    <Monitor aria-hidden="true" />
-                    <p><strong>Descargá la demo desde una PC</strong><span>Abrí esta página en una computadora con Windows 10 u 11.</span></p>
-                  </div>
-                )}
-              </div>
+              {canDownloadDemo && <div className="lp-offer-actions"><DemoDownloadLink /></div>}
             </article>
           </div>
         </div>
