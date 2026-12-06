@@ -8,10 +8,6 @@ export const DESKTOP_PAID_DOWNLOAD_PATH = "/api/download/windows/paid";
 
 export const DESKTOP_DOWNLOAD_ASSET_KEY = "pos_windows_demo_v1_0_0";
 
-export const DESKTOP_PAID_STORAGE_BUCKET =
-  process.env.STORE_PAID_DOWNLOAD_BUCKET || "software-downloads";
-export const DESKTOP_PAID_STORAGE_PATH =
-  process.env.STORE_PAID_DOWNLOAD_PATH || "tienda360-pos-final.zip";
-
 export const DESKTOP_PAID_EXTERNAL_URL =
-  (process.env.STORE_PAID_DOWNLOAD_URL || "").trim();
+  process.env.STORE_PAID_DOWNLOAD_URL?.trim() ||
+  "https://get.microsoft.com/installer/download/9PFSL5P108X3?referrer=appbadge";

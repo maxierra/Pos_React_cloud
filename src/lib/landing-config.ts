@@ -18,9 +18,11 @@ export function whatsappUrl(message: string) {
 
 export function canDownloadWindowsDemo(headers: Pick<Headers, "get">) {
   const userAgent = headers.get("user-agent") ?? "";
+  const platform = headers.get("sec-ch-ua-platform")?.replace(/"/g, "").trim().toLowerCase();
   return headers.get("sec-ch-ua-mobile") !== "?1"
+    && (!platform || platform === "windows")
     && /Windows NT/i.test(userAgent)
-    && !/Android|iPhone|iPad|iPod|Mobile/i.test(userAgent);
+    && !/Android|iPhone|iPad|iPod|Mobile|Windows Phone/i.test(userAgent);
 }
 
 export const tutorials = [

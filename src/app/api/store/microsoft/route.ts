@@ -1,6 +1,9 @@
 import { createHash } from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
 
+import { z } from "zod";
+
+import { MICROSOFT_DEMO_ASSET_KEY } from "@/lib/microsoft-demo";
 import { canDownloadWindowsDemo } from "@/lib/landing-config";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -87,17 +90,49 @@ async function recordClick(request: NextRequest) {
   return location;
 }
 
+const demoLeadSchema = z.object({
+  fullName: z.string().trim().min(2).max(120),
+  phone: z.string().trim().max(30)
+    .regex(/^\+?[\d(). -]+$/)
+    .transform((value) => value.replace(/[^+\d]/g, ""))
+    .pipe(z.string().regex(/^\+?\d{8,15}$/)),
+  locality: z.string().trim().min(2).max(120),
+  pcStatus: z.enum(["windows_10", "windows_11", "no", "unsure"]),
+  contactConsent: z.boolean(),
+});
+
 export async function GET(request: NextRequest) {
-  if (!canDownloadWindowsDemo(request.headers)) {
-    return NextResponse.redirect(new URL("/#demo", request.url));
-  }
-
-  const location = await recordClick(request);
-
-  return NextResponse.redirect(`${MICROSOFT_INSTALLER_URL}&cid=tienda360_landing_${location}`, { status: 307 });
+  return NextResponse.redirect(new URL("/#demo", request.url));
 }
 
 export async function POST(request: NextRequest) {
-  await recordClick(request);
-  return new NextResponse(null, { status: 204 });
+  if (!canDownloadWindowsDemo(request.headers)) {
+    return NextResponse.json({ error: "Abrí esta página desde una PC con Windows para descargar la demo." }, { status: 400 });
+  }
+
+  const parsed = demoLeadSchema.safeParse(await request.json().catch(() => null));
+  if (!parsed.success) {
+    return NextResponse.json({ error: "Revisá el nombre, el teléfono con código de área, la localidad y la respuesta sobre tu PC." }, { status: 400 });
+  }
+
+  const { fullName, phone, locality, pcStatus, contactConsent } = parsed.data;
+  const requestedLocation = request.nextUrl.searchParams.get("location") ?? "hero";
+  const source = LOCATIONS.has(requestedLocation) ? requestedLocation : "hero";
+  try {
+    const { error } = await createAdminClient().from("download_events").insert({
+      asset_key: MICROSOFT_DEMO_ASSET_KEY,
+      source,
+      full_name: fullName,
+      phone,
+      locality,
+      pc_status: pcStatus,
+      contact_consent_at: contactConsent ? new Date().toISOString() : null,
+    });
+    if (error) throw error;
+  } catch {
+    return NextResponse.json({ error: "No pudimos registrar la descarga. Probá nuevamente en unos minutos." }, { status: 503 });
+  }
+
+  const location = await recordClick(request);
+  return NextResponse.json({ downloadUrl: `${MICROSOFT_INSTALLER_URL}&cid=tienda360_landing_${location}` });
 }

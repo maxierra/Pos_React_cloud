@@ -11,13 +11,14 @@ export type StoreProduct = {
 };
 
 const DEFAULT_PRICES = {
-  software_lifetime: 50_000,
+  software_lifetime: 70_000,
   combo_essential: 250_000,
 } as const;
 
 function resolveStorePrice(sku: string, fallback: number): number {
   if (sku === "software_lifetime") {
-    return DEFAULT_PRICES.software_lifetime;
+    const n = Number(process.env.STORE_SOFTWARE_LIFETIME_AMOUNT);
+    return Number.isFinite(n) && n > 0 ? n : DEFAULT_PRICES.software_lifetime;
   }
   if (sku === "combo_essential") {
     const n = Number(process.env.STORE_COMBO_ESSENTIAL_AMOUNT);
@@ -160,15 +161,20 @@ export function normalizeStoreCoupon(value: string | null | undefined): string {
 
 export function getStoreSoftwarePromoConfig(listAmount: number) {
   const code = normalizeStoreCoupon(process.env.STORE_SOFTWARE_PROMO_CODE || "TIENDA50");
-  const rawPercent = Number(process.env.STORE_SOFTWARE_PROMO_PERCENT || "50");
+  const rawPercent = Number(process.env.STORE_SOFTWARE_PROMO_PERCENT || "30");
   const discountPercent = Number.isFinite(rawPercent)
     ? Math.min(90, Math.max(1, Math.round(rawPercent)))
-    : 50;
+    : 30;
+  const endAt = (process.env.STORE_SOFTWARE_PROMO_END || "2026-11-30T23:59:59-03:00").trim();
+  const endTime = new Date(endAt).getTime();
+  const active = Number.isFinite(endTime) && Date.now() <= endTime;
   return {
     code,
     discountPercent,
     listAmount,
     payAmount: Math.round(listAmount * (1 - discountPercent / 100)),
+    endAt,
+    active,
   };
 }
 

@@ -6,6 +6,7 @@ import {
   DESKTOP_DOWNLOAD_ASSET_KEY,
   DESKTOP_DEMO_DOWNLOAD_URL,
 } from "@/lib/desktop-download";
+import { canDownloadWindowsDemo } from "@/lib/landing-config";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";
@@ -28,6 +29,10 @@ function getClientIp(req: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
+  if (!canDownloadWindowsDemo(request.headers)) {
+    return NextResponse.json({ error: "Abrí esta página desde una PC con Windows para descargar la demo." }, { status: 400 });
+  }
+
   const parsed = downloadLeadSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) {
     return NextResponse.json({ error: "Ingresá tu nombre completo y un teléfono válido." }, { status: 400 });
@@ -80,6 +85,10 @@ export async function POST(request: NextRequest) {
   return response;
 }
 
-export async function GET() {
+export async function GET(request: NextRequest) {
+  if (!canDownloadWindowsDemo(request.headers)) {
+    return NextResponse.redirect(new URL("/#demo", request.url));
+  }
+
   return NextResponse.redirect(DESKTOP_DEMO_DOWNLOAD_URL, { status: 307 });
 }

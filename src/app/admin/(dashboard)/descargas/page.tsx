@@ -6,6 +6,8 @@ import { ProvinceChart, type ProvinceChartPoint } from "@/app/admin/(dashboard)/
 import { DeleteStoreSaleButton, QuickStoreSaleForm, StoreSaleForm } from "@/app/admin/(dashboard)/descargas/store-sales-form";
 import { createAdminClient } from "@/lib/supabase/admin";
 
+import { MicrosoftDemoLeads } from "./microsoft-demo-leads";
+
 export const dynamic = "force-dynamic";
 
 type StoreClick = { id: string; location: string; device: string; country_code: string | null; region: string | null; city: string | null; created_at: string };
@@ -83,6 +85,7 @@ export default async function AdminDownloadsPage() {
 
   return <div className="mx-auto w-full max-w-7xl space-y-7 px-4 py-8">
     <header><p className="text-xs font-semibold uppercase tracking-wider text-sky-600">Canales de venta</p><h1 className="mt-1 text-3xl font-bold tracking-tight">Clics y ventas</h1><p className="mt-2 text-sm text-muted-foreground">Seguimiento de las salidas hacia Mercado Libre y Microsoft Store.</p></header>
+    <MicrosoftDemoLeads />
     <section className="rounded-2xl border bg-[var(--pos-surface)] p-5 shadow-sm">
       <div><p className="text-xs font-semibold uppercase tracking-wider text-violet-600">Resumen de {monthLabel(thisMonth)}</p><h2 className="mt-1 text-xl font-bold">Qué pasó este mes</h2><p className="mt-1 text-sm text-muted-foreground">Los clics indican interés. Las ventas son las que registraste como pagadas.</p></div>
       <div className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">

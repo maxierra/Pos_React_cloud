@@ -2,9 +2,10 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { CheckCircle2, Clock3, Loader2, Mail, MessageCircle } from "lucide-react";
+import { CheckCircle2, Clock3, Download, Loader2, Mail, MessageCircle } from "lucide-react";
 
 import { getStoreOrderStatus } from "@/app/comprar/actions";
+import { DownloadSupport } from "@/app/comprar/download-support";
 import { DESKTOP_PAID_DOWNLOAD_PATH } from "@/lib/desktop-download";
 import { trackMetaEvent } from "@/components/analytics/meta-pixel";
 
@@ -20,41 +21,37 @@ export function ComprarExitoClient({ orderId, mpStatus }: Props) {
     status: string;
     trackingToken: string | null;
     includesHardware: boolean;
+    productSku: string;
     amountArs: number;
     isLocalInstallation: boolean;
   } | null>(null);
 
   React.useEffect(() => {
-    if (!orderId) return;
+    if (!orderId || mpStatus === "failure") return;
     let cancelled = false;
     let attempts = 0;
+    let timeout: ReturnType<typeof setTimeout> | undefined;
 
     const poll = async () => {
       attempts += 1;
-      const res = await getStoreOrderStatus(orderId);
-      if (cancelled || !res) return;
-      setState({
-        provisioned: res.provisioned,
-        email: res.email,
-        status: res.status,
-        trackingToken: res.trackingToken,
-        includesHardware: res.includesHardware,
-        amountArs: res.amountArs,
-        isLocalInstallation: res.isLocalInstallation,
-      });
-      if (!res.provisioned && attempts < 30) {
-        setTimeout(poll, 2000);
+      const res = await getStoreOrderStatus(orderId).catch(() => null);
+      if (cancelled) return;
+      if (res) setState(res);
+      if (!res?.provisioned && res?.status !== "canceled" && res?.status !== "refunded") {
+        timeout = setTimeout(poll, attempts < 30 ? 2000 : 15000);
       }
     };
 
     void poll();
     return () => {
       cancelled = true;
+      clearTimeout(timeout);
     };
-  }, [orderId]);
+  }, [orderId, mpStatus]);
 
   const provisioned = state?.provisioned;
-  const failed = mpStatus === "failure";
+  const isSoftware = state?.productSku === "software_lifetime";
+  const failed = mpStatus === "failure" || state?.status === "canceled" || state?.status === "refunded";
 
   React.useEffect(() => {
     if (!orderId || failed || !provisioned || !state?.amountArs) return;
@@ -62,11 +59,17 @@ export function ComprarExitoClient({ orderId, mpStatus }: Props) {
     if (window.sessionStorage.getItem(purchaseKey)) return;
     trackMetaEvent(
       "Purchase",
-      { value: state.amountArs, currency: "ARS", content_name: "Combo Punto de Venta Tienda360", content_ids: ["combo_essential"], content_type: "product" },
+      {
+        value: state.amountArs,
+        currency: "ARS",
+        content_name: isSoftware ? "Tienda360 Full" : "Combo Punto de Venta Tienda360",
+        content_ids: [state.productSku],
+        content_type: "product",
+      },
       orderId
     );
     window.sessionStorage.setItem(purchaseKey, "1");
-  }, [failed, orderId, provisioned, state?.amountArs]);
+  }, [failed, isSoftware, orderId, provisioned, state?.amountArs, state?.productSku]);
 
   React.useEffect(() => {
     if (!orderId) return;
@@ -80,7 +83,12 @@ export function ComprarExitoClient({ orderId, mpStatus }: Props) {
 
   return (
     <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center shadow-sm">
-      {failed ? (
+      {!orderId ? (
+        <>
+          <h1 className="text-xl font-bold text-slate-900">No encontramos el número de pedido</h1>
+          <p className="mt-2 text-sm text-slate-600">Volvé a Tienda360 desde la pantalla de Mercado Pago.</p>
+        </>
+      ) : failed ? (
         <>
           <div className="text-lg font-bold text-red-700">El pago no se completó</div>
           <p className="mt-2 text-sm text-slate-600">Podés volver a intentar desde la landing.</p>
@@ -100,13 +108,34 @@ export function ComprarExitoClient({ orderId, mpStatus }: Props) {
           <div className="px-6 py-8 sm:px-8">
             <h1 className="text-3xl font-black tracking-tight text-emerald-950">¡Muchas gracias por tu compra!</h1>
             <p className="mx-auto mt-3 max-w-md text-base leading-7 text-slate-600">
-              Recibimos tu pago correctamente y tu pedido ya está en proceso.
+              {isSoftware
+                ? "Tu pago se acreditó. Ya podés descargar e instalar Tienda360 Full en tu PC con Windows."
+                : "Recibimos tu pago correctamente y tu pedido ya está en proceso."}
             </p>
             {orderId ? (
               <div className="mx-auto mt-5 w-fit rounded-2xl border border-sky-200 bg-sky-50 px-6 py-3">
                 <p className="text-xs font-bold uppercase tracking-wider text-sky-700">Tu número de pedido</p>
                 <p className="mt-1 font-mono text-xl font-black text-sky-950">PED-{orderId.slice(0, 8).toUpperCase()}</p>
               </div>
+            ) : null}
+            {isSoftware ? (
+              <section aria-labelledby="desktop-access-title" className="mt-6 rounded-2xl border border-emerald-200 bg-emerald-50 p-5">
+                <a
+                  href={`${DESKTOP_PAID_DOWNLOAD_PATH}?order=${encodeURIComponent(orderId)}`}
+                  className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-emerald-700 px-4 text-base font-bold text-white hover:bg-emerald-800"
+                >
+                  <Download className="size-5" aria-hidden="true" /> Descargar Tienda360 Full
+                </a>
+                <p className="mt-3 text-sm text-slate-700">Abrí el enlace en tu PC con Windows y hacé clic en <strong>Instalar</strong> en Microsoft Store.</p>
+                <h2 id="desktop-access-title" className="mt-5 text-base font-bold text-emerald-950">
+                  Acceso a la aplicación de Windows
+                </h2>
+                <dl className="mt-3 flex flex-wrap justify-center gap-x-8 gap-y-3">
+                  <div><dt className="text-sm text-slate-700">Usuario</dt><dd className="font-mono text-xl font-bold text-emerald-950">admin</dd></div>
+                  <div><dt className="text-sm text-slate-700">Contraseña</dt><dd className="font-mono text-xl font-bold text-emerald-950">admin123</dd></div>
+                </dl>
+                <DownloadSupport />
+              </section>
             ) : null}
             <div className="mx-auto mt-6 grid max-w-md gap-3 text-left sm:grid-cols-2">
               <div className="rounded-2xl bg-emerald-50 p-4">
@@ -146,14 +175,6 @@ export function ComprarExitoClient({ orderId, mpStatus }: Props) {
             >
               Ingresar al sistema
             </Link>
-            {!state?.includesHardware ? (
-              <Link
-                href={`${DESKTOP_PAID_DOWNLOAD_PATH}?order=${encodeURIComponent(orderId ?? "")}`}
-                className="inline-flex h-10 items-center justify-center rounded-xl border border-emerald-200 bg-emerald-50 px-6 text-sm font-semibold text-emerald-900"
-              >
-                Descargar software
-              </Link>
-            ) : null}
             {state?.includesHardware && !state.isLocalInstallation && state.trackingToken ? (
               <Link
                 href={`/pedido/${state.trackingToken}`}
@@ -170,11 +191,11 @@ export function ComprarExitoClient({ orderId, mpStatus }: Props) {
           <Loader2 className="mx-auto size-10 animate-spin text-sky-600" />
           <h1 className="mt-4 text-xl font-bold text-slate-900">Procesando tu pago…</h1>
           <p className="mt-2 text-sm text-slate-600">
-            Estamos activando tu cuenta. En unos segundos recibirás un email con tu contraseña.
+            Estamos esperando la confirmación de Mercado Pago. Cuando el pago se acredite, vas a poder continuar desde esta pantalla.
           </p>
           <div className="mt-4 inline-flex items-center gap-2 text-xs text-slate-500">
             <Mail className="size-3.5" />
-            No cierres esta página
+            Si salís, podés volver al enlace de confirmación de tu pedido.
           </div>
         </>
       )}

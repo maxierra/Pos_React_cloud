@@ -1,10 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 
-import {
-  DESKTOP_PAID_EXTERNAL_URL,
-  DESKTOP_PAID_STORAGE_BUCKET,
-  DESKTOP_PAID_STORAGE_PATH,
-} from "@/lib/desktop-download";
+import { DESKTOP_PAID_EXTERNAL_URL } from "@/lib/desktop-download";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";
@@ -35,38 +31,11 @@ export async function GET(request: NextRequest) {
       );
     }
 
-    if (DESKTOP_PAID_EXTERNAL_URL) {
-      let externalUrl: URL;
-      try {
-        externalUrl = new URL(DESKTOP_PAID_EXTERNAL_URL);
-      } catch {
-        return NextResponse.json(
-          { error: "El enlace de descarga configurado no es válido." },
-          { status: 503 }
-        );
-      }
-      if (externalUrl.protocol !== "https:") {
-        return NextResponse.json(
-          { error: "El enlace de descarga debe utilizar HTTPS." },
-          { status: 503 }
-        );
-      }
-      return NextResponse.redirect(externalUrl, { status: 307 });
+    if (!URL.canParse(DESKTOP_PAID_EXTERNAL_URL) || new URL(DESKTOP_PAID_EXTERNAL_URL).protocol !== "https:") {
+      return NextResponse.json({ error: "El enlace de descarga configurado no es válido." }, { status: 503 });
     }
 
-    const { data, error } = await admin.storage
-      .from(DESKTOP_PAID_STORAGE_BUCKET)
-      .createSignedUrl(DESKTOP_PAID_STORAGE_PATH, 60, { download: true });
-
-    if (error || !data?.signedUrl) {
-      console.error("[paid-download] signed URL failed", error);
-      return NextResponse.json(
-        { error: "El instalador todavía no está disponible. Contactanos por WhatsApp." },
-        { status: 503 }
-      );
-    }
-
-    return NextResponse.redirect(data.signedUrl, { status: 307 });
+    return NextResponse.redirect(DESKTOP_PAID_EXTERNAL_URL, { status: 307 });
   } catch (error) {
     console.error("[paid-download] unexpected error", error);
     return NextResponse.json({ error: "No se pudo preparar la descarga." }, { status: 500 });

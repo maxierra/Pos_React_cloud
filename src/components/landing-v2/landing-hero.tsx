@@ -1,122 +1,87 @@
 import { landingConfig } from "@/lib/landing-config";
 import { formatStorePrice } from "@/lib/store-products";
-import { ArrowRight, Check, ChevronDown, Download, Monitor } from "lucide-react";
+import { ArrowRight, ChartNoAxesCombined, Check, FileText, Monitor, Package, QrCode } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
-
-const offerImageSizes = "(max-width: 820px) calc(100vw - 28px), (max-width: 1280px) 32vw, 404px";
-
-const softwareModules = [
-  ["Catálogo e inventario", "350.000 productos precargados, control de stock e importación desde Excel."],
-  ["Punto de venta", "Registrá ventas y retomá las que dejaste en espera."],
-  ["Caja diaria", "Registrá ingresos, egresos y cierres de caja."],
-  ["Facturación electrónica y cobros", "Emití comprobantes con ARCA y cobrá con QR."],
-  ["Etiquetas para góndolas", "Diseñá e imprimí etiquetas de precios."],
-  ["Reportes y estadísticas", "Consultá ventas, costos y ganancias."],
-] as const;
-
-function OfferModules({ title }: { title: string }) {
-  return (
-    <details className="lp-offer-modules" open>
-      <summary>
-        <span><strong>{title}</strong><small>350.000 productos, ARCA, QR y más</small></span>
-        <ChevronDown aria-hidden="true" />
-      </summary>
-      <ul>
-        {softwareModules.map(([name, description]) => (
-          <li key={name}>
-            <Check aria-hidden="true" />
-            <div><strong>{name}</strong><p>{description}</p></div>
-          </li>
-        ))}
-      </ul>
-    </details>
-  );
-}
+import { DemoDownloadLink } from "./demo-download-link";
 
 export type LandingHeroProps = {
   softwarePrice?: number;
-  comboPrice?: number;
   canDownloadDemo: boolean;
 };
 
-export function LandingHero({ softwarePrice, comboPrice, canDownloadDemo }: LandingHeroProps) {
+export function LandingHero({ softwarePrice, canDownloadDemo }: LandingHeroProps) {
   return (
     <section className="lp-hero lp-offers" id="top">
       <div className="lp-wrap">
-        <div className="lp-offers-heading">
-          <p className="lp-kicker">Punto de venta para Windows</p>
-          <h1>Elegí cómo empezar con <em>Tienda360</em></h1>
-          <p className="lp-lead">Vendé, controlá stock y caja, y facturá con ARCA desde un solo lugar.</p>
-        </div>
-
-        <div className="lp-offer-grid" id="precio">
-          <article className="lp-offer lp-offer-demo" id="demo">
+        <div className="lp-offer-layout">
+          <div className="lp-offers-heading">
+            <p className="lp-offer-brand">Tienda<span>360</span></p>
+            <h1>Tu comercio,<br /> en control.</h1>
+            <p className="lp-lead">Vendé, controlá tu stock y facturá con ARCA desde tu PC.</p>
             <div className="lp-offer-media">
-              <Image src="/banner/Tienda360_ Pantalla de ventas integral.png" alt="Pantalla de ventas con catálogo de productos y panel de cobro" fill sizes={offerImageSizes} />
+              <Image
+                src="/banner/Tienda360_ Pantalla de ventas integral.png"
+                alt="Pantalla de ventas de Tienda360 con catálogo, cobros y vista previa del ticket"
+                width={1536}
+                height={1024}
+                sizes="(max-width: 760px) 94vw, (max-width: 1280px) 51vw, 650px"
+                preload
+              />
             </div>
-            <h2>Demo gratis</h2>
-            <p>Probá todas las funciones de Tienda360.</p>
-            <div className="lp-offer-price"><strong>Gratis</strong><span>3 días de prueba</span></div>
-            <div className="lp-offer-actions">
-              {canDownloadDemo ? (
-                <>
-                  <a className="lp-button" href={landingConfig.demoUrl("hero")}>Descargar demo <Download aria-hidden="true" /></a>
-                  <p className="lp-demo-access-line">Usuario <strong>{landingConfig.demoUser}</strong> · Clave <strong>{landingConfig.demoPassword}</strong></p>
-                </>
-              ) : (
-                <div className="lp-offer-device-notice">
-                  <Monitor aria-hidden="true" />
-                  <p><strong>Descargá la demo desde una PC</strong><span>Abrí esta página en una computadora con Windows 10 u 11.</span></p>
+          </div>
+
+          <div className="lp-offer-grid" id="precio">
+            {softwarePrice !== undefined && (
+              <article className="lp-offer lp-offer-software">
+                <h2>Licencia definitiva</h2>
+                <div className="lp-offer-price"><strong>{formatStorePrice(softwarePrice)}</strong><span>ARS</span></div>
+                <ul>
+                  <li><Check aria-hidden="true" />Pago único · Sin abonos mensuales</li>
+                  <li><Check aria-hidden="true" />Para 1 PC con Windows</li>
+                  <li><Check aria-hidden="true" />Instalación, capacitación y soporte remoto</li>
+                </ul>
+                <div className="lp-offer-actions">
+                  <Link className="lp-button" href="/comprar/software_lifetime">Comprar licencia <ArrowRight aria-hidden="true" /></Link>
                 </div>
-              )}
-            </div>
-            <ul>
-              <li><strong>Windows 10 y 11.</strong> Descarga sin tarjeta.</li>
-              <li>Conservá tus datos al activar la licencia.</li>
-            </ul>
-            <OfferModules title="Todos los módulos incluidos" />
-          </article>
+                <div className="lp-offer-payment-note">
+                  <strong>Pagás con Mercado Pago</strong>
+                  <p>Cuando el pago se acredite, vas a ver tus datos de acceso y el botón para descargar Tienda360 Full. En tu PC con Windows, instalalo con un clic desde Microsoft Store.</p>
+                </div>
+              </article>
+            )}
 
-          {softwarePrice !== undefined && (
-            <article className="lp-offer lp-offer-software">
-              <div className="lp-offer-media">
-                <Image src="/banner/Dashboard Tienda360_ Tu Comercio en Control.png" alt="Panel de Tienda360 con indicadores de ventas, stock y caja" fill sizes={offerImageSizes} />
-              </div>
-              <h2>Software de gestión comercial</h2>
-              <p>Si ya tenés el equipo para tu mostrador.</p>
-              <div className="lp-offer-price"><strong>{formatStorePrice(softwarePrice)}</strong><span>ARS · Pago único</span></div>
-              <div className="lp-offer-actions">
-                <Link className="lp-button" href="/comprar/software_lifetime">Comprar software <ArrowRight aria-hidden="true" /></Link>
-              </div>
+            <article className="lp-offer lp-offer-demo" id="demo">
+              <h2>3 días gratis</h2>
               <ul>
-                <li><strong>Licencia definitiva</strong> para una PC con Windows.</li>
-                <li><strong>Acompañamiento</strong> con instalación, capacitación y soporte remoto.</li>
+                <li><Check aria-hidden="true" />Windows 10 y 11 · Sin tarjeta</li>
+                <li><Check aria-hidden="true" />Conservá tus datos al activar la licencia</li>
               </ul>
-              <OfferModules title="Módulos incluidos" />
-            </article>
-          )}
-
-          {comboPrice !== undefined && (
-            <article className="lp-offer lp-offer-combo">
-              <div className="lp-offer-media">
-                <Image src="/combo250.png" alt="Lector de códigos de barras e impresora térmica en un mostrador" fill sizes={offerImageSizes} />
+              <div className="lp-demo-access-box">
+                <p>Acceso a la demo</p>
+                <dl>
+                  <div><dt>Usuario</dt><dd>{landingConfig.demoUser}</dd></div>
+                  <div><dt>Clave</dt><dd>{landingConfig.demoPassword}</dd></div>
+                </dl>
               </div>
-              <h2>Combo inicial</h2>
-              <p>Equipá tu mostrador usando tu propia PC.</p>
-              <div className="lp-offer-price"><strong>{formatStorePrice(comboPrice)}</strong><span>ARS · Pago único</span></div>
               <div className="lp-offer-actions">
-                <Link className="lp-button" href="/comprar/combo_essential">Comprar combo <ArrowRight aria-hidden="true" /></Link>
-                <Link className="lp-offer-link" href="/reservar/combo_essential">Coordinar instalación en CABA o AMBA</Link>
+                {canDownloadDemo ? <DemoDownloadLink /> : (
+                  <div className="lp-offer-device-notice">
+                    <Monitor aria-hidden="true" />
+                    <p><strong>Descargá la demo desde una PC</strong><span>Abrí esta página en una computadora con Windows 10 u 11.</span></p>
+                  </div>
+                )}
               </div>
-              <ul>
-                <li><strong>Licencia definitiva</strong> para una PC.</li>
-                <li><strong>Lector de códigos</strong> e <strong>impresora térmica</strong> para tickets.</li>
-              </ul>
-              <OfferModules title="Módulos incluidos" />
             </article>
-          )}
+          </div>
         </div>
+
+        <ul className="lp-offer-benefits" aria-label="Funciones incluidas">
+          <li><Package aria-hidden="true" />350.000 productos precargados</li>
+          <li><FileText aria-hidden="true" />Facturación ARCA</li>
+          <li><QrCode aria-hidden="true" />Cobros con QR</li>
+          <li><ChartNoAxesCombined aria-hidden="true" />Stock y caja diaria</li>
+        </ul>
       </div>
     </section>
   );

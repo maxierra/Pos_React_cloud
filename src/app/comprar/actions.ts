@@ -1,9 +1,9 @@
 "use server";
 
 import { MercadoPagoConfig, Preference } from "mercadopago";
-import { headers } from "next/headers";
+import { cookies, headers } from "next/headers";
 
-import { getAppBaseUrl, isLocalAppOrigin } from "@/lib/app-base-url";
+import { getAppBaseUrl, isLocalAppOrigin, normalizeAppOrigin } from "@/lib/app-base-url";
 import { createAdminClient } from "@/lib/supabase/admin";
 import {
   getStoreProductBySku,
@@ -35,8 +35,9 @@ function storeSoftwarePromotion(productSku: string, listAmount: number, rawCode?
   const config = getStoreSoftwarePromoConfig(listAmount);
   const valid =
     productSku === "software_lifetime" &&
-    (!submittedCode || submittedCode === config.code);
-  return { submittedCode, configuredCode: config.code, discountPercent: config.discountPercent, valid };
+    Boolean(submittedCode) &&
+    submittedCode === config.code;
+  return { submittedCode, configuredCode: config.code, discountPercent: config.discountPercent, active: config.active, valid: valid && config.active };
 }
 
 export async function validateStoreCoupon(
@@ -50,6 +51,7 @@ export async function validateStoreCoupon(
   if (!product) return { ok: false, error: "Producto no encontrado." };
   const promotion = storeSoftwarePromotion(product.sku, product.price_ars, rawCode);
   if (!promotion.submittedCode) return { ok: false, error: "Ingresá un código de descuento." };
+  if (!promotion.active) return { ok: false, error: "La promoción finalizó el 30/11/2026." };
   if (!promotion.valid) return { ok: false, error: "El código ingresado no es válido." };
   const payAmount = Math.round(product.price_ars * (1 - promotion.discountPercent / 100));
   return {
@@ -134,6 +136,9 @@ export async function startStoreCheckout(
   const businessType = normalizeBusinessType(input.businessType);
   const localInstallation = input.deliveryType === "local_installation";
   const promotion = storeSoftwarePromotion(product.sku, product.price_ars, input.couponCode);
+  if (promotion.submittedCode && !promotion.active) {
+    return { error: "La promoción finalizó el 30/11/2026." };
+  }
   if (promotion.submittedCode && !promotion.valid) {
     return { error: "El código de descuento no es válido." };
   }
@@ -143,13 +148,15 @@ export async function startStoreCheckout(
     : listAmount;
 
   const requestHeaders = await headers();
+  const rawDownloadAttributionId = (await cookies()).get("tienda360_download")?.value ?? "";
+  const downloadAttributionId = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(rawDownloadAttributionId)
+    ? rawDownloadAttributionId
+    : null;
   const forwardedFor = requestHeaders.get("x-forwarded-for")?.split(",")[0]?.trim();
   const clientIp = forwardedFor || requestHeaders.get("x-real-ip")?.trim() || null;
   const clientUserAgent = requestHeaders.get("user-agent")?.slice(0, 1024) || null;
 
-  const { data: order, error: orderErr } = await admin
-    .from("store_orders")
-    .insert({
+  const orderPayload: Record<string, unknown> = {
       product_sku: product.sku,
       amount_ars: amount,
       status: "pending_payment",
@@ -170,9 +177,15 @@ export async function startStoreCheckout(
       meta_fbc: input.metaFbc?.trim().slice(0, 255) || null,
       client_ip: clientIp,
       client_user_agent: clientUserAgent,
-    })
-    .select("id")
-    .single();
+      download_event_id: downloadAttributionId,
+  };
+
+  let orderResult = await admin.from("store_orders").insert(orderPayload).select("id").single();
+  if (orderResult.error?.message.includes("download_event_id")) {
+    delete orderPayload.download_event_id;
+    orderResult = await admin.from("store_orders").insert(orderPayload).select("id").single();
+  }
+  const { data: order, error: orderErr } = orderResult;
 
   if (orderErr || !order) {
     return { error: orderErr?.message ?? "No se pudo crear el pedido." };
@@ -191,9 +204,12 @@ export async function startStoreCheckout(
     });
   }
   const base = getAppBaseUrl();
-  const notificationUrl = `${base}/api/webhooks/mercadopago`;
+  const webhookBase = normalizeAppOrigin(process.env.MERCADOPAGO_WEBHOOK_BASE_URL ?? "") || base;
+  const notificationUrl = `${webhookBase}/api/webhooks/mercadopago`;
   const shouldUseAutoReturn = !isLocalAppOrigin(base);
-  const currency = (process.env.MERCADOPAGO_PLAN_CURRENCY ?? "ARS").trim().toUpperCase();
+  const currency = product.sku === "software_lifetime"
+    ? "ARS"
+    : (process.env.MERCADOPAGO_PLAN_CURRENCY ?? "ARS").trim().toUpperCase();
 
   const client = new MercadoPagoConfig({ accessToken: token });
   const preference = new Preference(client);
@@ -281,6 +297,7 @@ export async function getStoreOrderStatus(orderId: string): Promise<{
   email: string | null;
   trackingToken: string | null;
   includesHardware: boolean;
+  productSku: string;
   amountArs: number;
   isLocalInstallation: boolean;
 } | null> {
@@ -313,11 +330,12 @@ export async function getStoreOrderStatus(orderId: string): Promise<{
 
     return {
       status: row.status,
-      provisioned: Boolean(row.provisioned_at),
+      provisioned: row.status === "paid" && Boolean(row.provisioned_at),
       fulfillmentStatus: row.fulfillment_status,
       email: row.email,
       trackingToken: row.tracking_token,
       includesHardware: Boolean((product as { includes_hardware?: boolean } | null)?.includes_hardware),
+      productSku: row.product_sku,
       amountArs: Number(row.amount_ars ?? 0),
       isLocalInstallation: row.shipping_notes?.startsWith("[ENTREGA:CABA_AMBA_INSTALACION]") ?? false,
     };

@@ -134,9 +134,22 @@ async function processStoreOrderApproved(payment: MpPayment, paymentId: string):
     return NextResponse.json({ ok: false, error: "no_admin_client" }, { status: 503 });
   }
 
-  const { data: orderRow } = await admin.from("store_orders").select("id").eq("id", orderId).maybeSingle();
+  const { data: orderRow, error: orderError } = await admin
+    .from("store_orders")
+    .select("id,amount_ars,product_sku")
+    .eq("id", orderId)
+    .maybeSingle();
+  if (orderError) {
+    return NextResponse.json({ ok: false, error: "store_order_lookup" }, { status: 503 });
+  }
   if (!orderRow) {
     return NextResponse.json({ ok: true, ignored: "not_store_order" });
+  }
+  if (
+    orderRow.product_sku === "software_lifetime" &&
+    (payment.currency_id !== "ARS" || payment.transaction_amount !== Number(orderRow.amount_ars))
+  ) {
+    return NextResponse.json({ ok: true, ignored: "store_payment_amount_or_currency_mismatch" });
   }
 
   const providerPaymentId = String(payment.id ?? paymentId);

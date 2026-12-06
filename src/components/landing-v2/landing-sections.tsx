@@ -9,7 +9,7 @@ const benefits = [
   ["03", "El stock se ordena solo", "Cada venta descuenta del inventario. Sabés qué reponer antes de quedarte sin nada."],
   ["04", "La caja cierra clara", "Ingresos, egresos y movimientos del día en un mismo lugar, con reportes de ventas y costos."],
   ["05", "Facturás en regla", "Facturación electrónica ARCA integrada y cobros con QR desde el mismo sistema."],
-  ["06", "Funciona con tu equipo", "Compatible con lectores de códigos y balanzas habituales. El combo inicial incluye lector e impresora."],
+  ["06", "Funciona con tu equipo", "Compatible con lectores de códigos y balanzas habituales."],
 ] as const;
 
 export function BenefitsSection() {

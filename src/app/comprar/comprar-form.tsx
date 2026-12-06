@@ -1,7 +1,6 @@
 "use client";
 
 import * as React from "react";
-import Link from "next/link";
 import { toast } from "sonner";
 import { Loader2, ShoppingCart } from "lucide-react";
 
@@ -14,6 +13,7 @@ import { formatStorePrice } from "@/lib/store-products";
 import { startStoreCheckout } from "@/app/comprar/actions";
 import { BUSINESS_TYPES, businessTypeLabel } from "@/lib/business-types";
 import { readMetaCookie, trackMetaCustomEvent, trackMetaEvent } from "@/components/analytics/meta-pixel";
+import styles from "./checkout.module.css";
 
 type Props = {
   product: StoreProduct;
@@ -21,6 +21,7 @@ type Props = {
 };
 
 export function ComprarForm({ product, deliveryType = "shipping" }: Props) {
+  const isSoftware = product.sku === "software_lifetime";
   const localInstallation = deliveryType === "local_installation";
   const [pending, startTransition] = React.useTransition();
   const formStarted = React.useRef(false);
@@ -41,7 +42,7 @@ export function ComprarForm({ product, deliveryType = "shipping" }: Props) {
     if (formStarted.current) return;
     formStarted.current = true;
     trackMetaCustomEvent("FormularioIniciado", {
-      content_name: "Combo Punto de Venta Tienda360",
+      content_name: product.name,
       value: product.price_ars,
       currency: "ARS",
       delivery_type: localInstallation ? "caba_amba_online" : "interior",
@@ -99,7 +100,7 @@ export function ComprarForm({ product, deliveryType = "shipping" }: Props) {
     }
 
     trackMetaEvent("InitiateCheckout", {
-      content_name: "Combo Punto de Venta Tienda360",
+      content_name: product.name,
       content_ids: [product.sku],
       content_type: "product",
       value: product.price_ars,
@@ -129,7 +130,7 @@ export function ComprarForm({ product, deliveryType = "shipping" }: Props) {
         return;
       }
       trackMetaCustomEvent("FormularioCompletado", {
-        content_name: "Combo Punto de Venta Tienda360",
+        content_name: product.name,
         value: product.price_ars,
         currency: "ARS",
         delivery_type: localInstallation ? "caba_amba_online" : "interior",
@@ -140,29 +141,32 @@ export function ComprarForm({ product, deliveryType = "shipping" }: Props) {
   };
 
   return (
-    <form onSubmit={submit} onFocus={markFormStarted} className="grid gap-5">
-      <div className="rounded-2xl border border-sky-100 bg-sky-50/50 p-4">
+    <form onSubmit={submit} onFocus={markFormStarted} className={cn("grid gap-5", isSoftware && styles.form)}>
+      {!isSoftware && <div className="rounded-2xl border border-sky-100 bg-sky-50/50 p-4">
         <div className="text-lg font-bold text-slate-900">{product.name}</div>
-        <div className="mt-1 text-2xl font-bold text-sky-800">{formatStorePrice(product.price_ars)}</div>
+        <div className="mt-1 flex items-end gap-3">
+          <span className="text-2xl font-bold text-sky-800">{formatStorePrice(product.price_ars)}</span>
+        </div>
         {product.includes_hardware && product.hardware_summary ? (
           <p className="mt-2 text-sm text-slate-600">Incluye: {product.hardware_summary}</p>
         ) : null}
-        <p className="mt-2 text-xs text-slate-500">Licencia de por vida del software. Acceso inmediato al pagar.</p>
-      </div>
+        <p className="mt-2 text-xs text-slate-500">Licencia de por vida del software.</p>
+      </div>}
 
-      <div className="grid gap-4 sm:grid-cols-2">
-        <div className="grid gap-1.5 sm:col-span-2">
-          <Label htmlFor="email">Email (será tu usuario de acceso)</Label>
+      <div className={isSoftware ? styles.fields : "grid gap-4 sm:grid-cols-2"}>
+        <div className={cn("grid gap-1.5 sm:col-span-2", isSoftware && styles.emailField)}>
+          <Label htmlFor="email">Email para tu cuenta web</Label>
           <Input
             id="email"
             type="email"
+            autoComplete="email"
             required
             value={form.email}
             onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))}
             placeholder="dueño@minegocio.com"
           />
         </div>
-        <div className="grid gap-1.5 sm:col-span-2">
+        <div className={cn("grid gap-1.5", !isSoftware && "sm:col-span-2")}>
           <Label htmlFor="customerName">Nombre completo</Label>
           <Input
             id="customerName"
@@ -170,7 +174,7 @@ export function ComprarForm({ product, deliveryType = "shipping" }: Props) {
             autoComplete="name"
             value={form.customerName}
             onChange={(e) => setForm((f) => ({ ...f, customerName: e.target.value }))}
-            placeholder="Nombre y apellido (como en el DNI)"
+            placeholder={isSoftware ? "Ej. Juan Pérez" : "Nombre y apellido (como en el DNI)"}
           />
           {product.includes_hardware ? (
             <p className="text-xs text-muted-foreground">
@@ -178,27 +182,30 @@ export function ComprarForm({ product, deliveryType = "shipping" }: Props) {
             </p>
           ) : null}
         </div>
-        <div className="grid gap-1.5 sm:col-span-2">
+        <div className={cn("grid gap-1.5", !isSoftware && "sm:col-span-2")}>
           <Label htmlFor="phone">Teléfono / WhatsApp</Label>
           <Input
             id="phone"
+            type="tel"
+            autoComplete="tel"
             required
             value={form.phone}
             onChange={(e) => setForm((f) => ({ ...f, phone: e.target.value }))}
             placeholder="11 1234-5678"
           />
         </div>
-        <div className="grid gap-1.5 sm:col-span-2">
+        <div className={cn("grid gap-1.5", !isSoftware && "sm:col-span-2")}>
           <Label htmlFor="businessName">Nombre del negocio</Label>
           <Input
             id="businessName"
+            autoComplete="organization"
             required
             value={form.businessName}
             onChange={(e) => setForm((f) => ({ ...f, businessName: e.target.value }))}
             placeholder="Mi kiosco"
           />
         </div>
-        <div className="grid gap-1.5 sm:col-span-2">
+        <div className={cn("grid gap-1.5", !isSoftware && "sm:col-span-2")}>
           <Label htmlFor="businessType">Tipo de negocio</Label>
           <select
             id="businessType"
@@ -271,7 +278,7 @@ export function ComprarForm({ product, deliveryType = "shipping" }: Props) {
         </fieldset>
       ) : null}
 
-      <Button type="submit" size="lg" disabled={pending} className="w-full">
+      <Button type="submit" size="lg" disabled={pending} className={cn("w-full", isSoftware && styles.payButton)}>
         {pending ? (
           <>
             <Loader2 className="mr-2 size-4 animate-spin" />
@@ -279,17 +286,14 @@ export function ComprarForm({ product, deliveryType = "shipping" }: Props) {
           </>
         ) : (
           <>
-            <ShoppingCart className="mr-2 size-4" />
-            Pagar {formatStorePrice(product.price_ars)}
+            {isSoftware ? <span className={styles.paymentMark} aria-hidden="true" /> : <ShoppingCart className="mr-2 size-4" />}
+            Pagar {formatStorePrice(product.price_ars)} con Mercado Pago
           </>
         )}
       </Button>
 
-      <p className="text-center text-xs text-muted-foreground">
-        Al pagar aceptás recibir tus credenciales por email.{" "}
-        <Link href="/auth/login" className="underline">
-          ¿Ya tenés cuenta?
-        </Link>
+      <p className={isSoftware ? styles.formNote : "text-center text-xs text-muted-foreground"}>
+        Al pagar aceptás recibir tus credenciales por email.
       </p>
     </form>
   );

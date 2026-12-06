@@ -28,7 +28,6 @@ export default async function Home() {
   const canDownloadDemo = canDownloadWindowsDemo(await headers());
   const products = await getStoreProducts();
   const software = products.find(({ sku }) => sku === "software_lifetime");
-  const combo = products.find(({ sku }) => sku === "combo_essential");
   const jsonLd = {
     "@context": "https://schema.org",
     "@type": "SoftwareApplication",
@@ -38,5 +37,5 @@ export default async function Home() {
     description: "Punto de venta para comercios argentinos con ventas, stock, caja y facturación electrónica ARCA.",
     offers: software && { "@type": "Offer", price: software.price_ars, priceCurrency: "ARS" },
   };
-  return <><script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} /><LandingPage softwarePrice={software?.price_ars} comboPrice={combo?.price_ars} canDownloadDemo={canDownloadDemo} /></>;
+  return <><script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} /><LandingPage softwarePrice={software?.price_ars} canDownloadDemo={canDownloadDemo} /></>;
 }
