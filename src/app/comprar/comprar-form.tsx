@@ -155,7 +155,7 @@ export function ComprarForm({ product, deliveryType = "shipping" }: Props) {
 
       <div className={isSoftware ? styles.fields : "grid gap-4 sm:grid-cols-2"}>
         <div className={cn("grid gap-1.5 sm:col-span-2", isSoftware && styles.emailField)}>
-          <Label htmlFor="email">Email para tu cuenta web</Label>
+          <Label htmlFor="email">{isSoftware ? "Email para recibir el enlace de descarga" : "Email para tu cuenta web"}</Label>
           <Input
             id="email"
             type="email"
@@ -293,7 +293,7 @@ export function ComprarForm({ product, deliveryType = "shipping" }: Props) {
       </Button>
 
       <p className={isSoftware ? styles.formNote : "text-center text-xs text-muted-foreground"}>
-        Al pagar aceptás recibir tus credenciales por email.
+        {isSoftware ? "También te enviamos el enlace de descarga por email." : "Al pagar aceptás recibir tus credenciales por email."}
       </p>
     </form>
   );

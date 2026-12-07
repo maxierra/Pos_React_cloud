@@ -28,7 +28,6 @@ export default async function ComprarSkuPage({ params, searchParams }: Props) {
           <Link href="/" className={styles.brand} aria-label="Tienda360, inicio">Tienda<span>360</span></Link>
           <nav aria-label="Navegación de compra">
             <Link href="/">Volver al inicio</Link>
-            <Link className={styles.login} href="/auth/login">Ingresar</Link>
           </nav>
         </header>
 

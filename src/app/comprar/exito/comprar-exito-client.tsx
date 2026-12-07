@@ -136,54 +136,57 @@ export function ComprarExitoClient({ orderId, mpStatus }: Props) {
                 </dl>
                 <DownloadSupport />
               </section>
-            ) : null}
-            <div className="mx-auto mt-6 grid max-w-md gap-3 text-left sm:grid-cols-2">
-              <div className="rounded-2xl bg-emerald-50 p-4">
-                {state?.isLocalInstallation ? (
-                  <MessageCircle className="size-6 text-emerald-700" aria-hidden="true" />
-                ) : (
-                  <Mail className="size-6 text-emerald-700" aria-hidden="true" />
-                )}
-                <p className="mt-2 text-sm font-bold text-emerald-950">
-                  {state?.isLocalInstallation ? "Te contactaremos en breve" : "Revisá tu correo"}
-                </p>
-                <p className="mt-1 text-xs leading-5 text-emerald-900/70">
-                  {state?.isLocalInstallation
-                    ? "Por teléfono o WhatsApp."
-                    : `Enviamos tus credenciales a ${state?.email ?? "tu email"}.`}
-                </p>
-              </div>
-              <div className="rounded-2xl bg-sky-50 p-4">
-                <Clock3 className="size-6 text-sky-700" aria-hidden="true" />
-                <p className="mt-2 text-sm font-bold text-sky-950">Próximo paso</p>
-                <p className="mt-1 text-xs leading-5 text-sky-900/70">
-                  {state?.isLocalInstallation
-                    ? "Coordinamos entrega, instalación y capacitación gratis."
-                    : state?.includesHardware
-                      ? "Prepararemos el pedido y podrás seguir el envío."
-                      : "Ya podés ingresar al sistema y descargar el software."}
-                </p>
-              </div>
-            </div>
-            {!state?.isLocalInstallation ? (
-              <p className="mt-4 text-xs text-slate-500">Si no encontrás el email, revisá la carpeta de spam.</p>
-            ) : null}
-          <div className="mt-6 flex flex-col items-center gap-3 sm:flex-row sm:justify-center">
-            <Link
-              href="/auth/login"
-              className="inline-flex h-10 items-center justify-center rounded-xl bg-sky-700 px-6 text-sm font-semibold text-white"
-            >
-              Ingresar al sistema
-            </Link>
-            {state?.includesHardware && !state.isLocalInstallation && state.trackingToken ? (
-              <Link
-                href={`/pedido/${state.trackingToken}`}
-                className="inline-flex h-10 items-center justify-center rounded-xl border border-sky-200 bg-sky-50 px-6 text-sm font-semibold text-sky-900"
-              >
-                Ver estado del envío
-              </Link>
-            ) : null}
-          </div>
+            ) : (
+              <>
+                <div className="mx-auto mt-6 grid max-w-md gap-3 text-left sm:grid-cols-2">
+                  <div className="rounded-2xl bg-emerald-50 p-4">
+                    {state?.isLocalInstallation ? (
+                      <MessageCircle className="size-6 text-emerald-700" aria-hidden="true" />
+                    ) : (
+                      <Mail className="size-6 text-emerald-700" aria-hidden="true" />
+                    )}
+                    <p className="mt-2 text-sm font-bold text-emerald-950">
+                      {state?.isLocalInstallation ? "Te contactaremos en breve" : "Revisá tu correo"}
+                    </p>
+                    <p className="mt-1 text-xs leading-5 text-emerald-900/70">
+                      {state?.isLocalInstallation
+                        ? "Por teléfono o WhatsApp."
+                        : `Enviamos tus credenciales a ${state?.email ?? "tu email"}.`}
+                    </p>
+                  </div>
+                  <div className="rounded-2xl bg-sky-50 p-4">
+                    <Clock3 className="size-6 text-sky-700" aria-hidden="true" />
+                    <p className="mt-2 text-sm font-bold text-sky-950">Próximo paso</p>
+                    <p className="mt-1 text-xs leading-5 text-sky-900/70">
+                      {state?.isLocalInstallation
+                        ? "Coordinamos entrega, instalación y capacitación gratis."
+                        : state?.includesHardware
+                          ? "Prepararemos el pedido y podrás seguir el envío."
+                          : "Ya podés ingresar al sistema y descargar el software."}
+                    </p>
+                  </div>
+                </div>
+                {!state?.isLocalInstallation ? (
+                  <p className="mt-4 text-xs text-slate-500">Si no encontrás el email, revisá la carpeta de spam.</p>
+                ) : null}
+                <div className="mt-6 flex flex-col items-center gap-3 sm:flex-row sm:justify-center">
+                  <Link
+                    href="/auth/login"
+                    className="inline-flex h-10 items-center justify-center rounded-xl bg-sky-700 px-6 text-sm font-semibold text-white"
+                  >
+                    Ingresar al sistema
+                  </Link>
+                  {state?.includesHardware && !state.isLocalInstallation && state.trackingToken ? (
+                    <Link
+                      href={`/pedido/${state.trackingToken}`}
+                      className="inline-flex h-10 items-center justify-center rounded-xl border border-sky-200 bg-sky-50 px-6 text-sm font-semibold text-sky-900"
+                    >
+                      Ver estado del envío
+                    </Link>
+                  ) : null}
+                </div>
+              </>
+            )}
           </div>
         </div>
       ) : (

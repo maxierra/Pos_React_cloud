@@ -2,7 +2,7 @@ import crypto from "crypto";
 
 import { createAdminClient } from "@/lib/supabase/admin";
 import { slugifyBusinessName } from "@/lib/store-products";
-import { sendStoreWelcomeEmail } from "@/lib/store-welcome-email";
+import { sendDesktopPurchaseEmail, sendStoreWelcomeEmail } from "@/lib/store-welcome-email";
 import { normalizeBusinessType } from "@/lib/business-types";
 
 export type StoreOrderRow = {
@@ -144,14 +144,16 @@ export async function provisionStoreOrderFromPayment(
   }
 
   if (!order.welcome_email_sent_at) {
-    const mail = await sendStoreWelcomeEmail({
-      to: email,
-      customerName: order.customer_name,
-      businessName: order.business_name,
-      password,
-      trackingToken: order.tracking_token,
-      includesHardware,
-    });
+    const mail = order.product_sku === "software_lifetime"
+      ? await sendDesktopPurchaseEmail({ to: email, customerName: order.customer_name, orderId })
+      : await sendStoreWelcomeEmail({
+          to: email,
+          customerName: order.customer_name,
+          businessName: order.business_name,
+          password,
+          trackingToken: order.tracking_token,
+          includesHardware,
+        });
     if (mail.ok) {
       await admin
         .from("store_orders")

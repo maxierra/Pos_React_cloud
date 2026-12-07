@@ -1,9 +1,37 @@
 import { getAppBaseUrl } from "@/lib/app-base-url";
+import { whatsappUrl } from "@/lib/landing-config";
 import {
   CORREO_ARGENTINO_TRACKING_PORTAL,
   correoArgentinoTrackingUrl,
 } from "@/lib/store-shipping";
 import { sendTransactionalEmail, type SendEmailResult } from "@/lib/resend-server";
+
+export async function sendDesktopPurchaseEmail(params: {
+  to: string;
+  customerName: string;
+  orderId: string;
+}): Promise<SendEmailResult> {
+  const purchaseUrl = `${getAppBaseUrl()}/comprar/exito?order=${encodeURIComponent(params.orderId)}`;
+  const supportUrl = whatsappUrl("Hola, necesito ayuda para descargar o instalar Tienda360 Full.");
+  const lines = [
+    `Hola ${params.customerName},`,
+    "",
+    "¡Gracias por tu compra! Tu pago se acreditó y ya podés descargar Tienda360 Full.",
+    "",
+    `Abrí el enlace de tu compra desde tu PC con Windows: ${purchaseUrl}`,
+    "Tocá «Descargar Tienda360 Full» y elegí «Instalar» en Microsoft Store.",
+    "",
+    "Datos de acceso al programa:",
+    "Usuario: admin",
+    "Contraseña: admin123",
+    "",
+    "Si necesitás ayuda con la descarga o instalación, te atendemos de lunes a sábado, de 10 a 18 h.",
+    `Soporte por WhatsApp: ${supportUrl}`,
+    "",
+    "— Equipo Tienda360",
+  ];
+  return sendTransactionalEmail(params.to, "Tu descarga de Tienda360 Full está lista", lines.join("\n"));
+}
 
 export async function sendStoreWelcomeEmail(params: {
   to: string;
