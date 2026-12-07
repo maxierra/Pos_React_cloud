@@ -93,6 +93,7 @@ function ModalShell({
   children,
   maxWidthClass = "max-w-3xl",
   accent = "emerald",
+  mobileFullScreen = false,
 }: {
   open: boolean;
   title: string;
@@ -101,6 +102,7 @@ function ModalShell({
   children: React.ReactNode;
   maxWidthClass?: string;
   accent?: ModalAccent;
+  mobileFullScreen?: boolean;
 }) {
   if (!open) return null;
 
@@ -108,7 +110,10 @@ function ModalShell({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4 backdrop-blur-[2px]"
+      className={cn(
+        "fixed inset-0 z-50 flex items-center justify-center bg-black/55 backdrop-blur-[2px]",
+        mobileFullScreen ? "p-0 sm:p-4" : "p-4"
+      )}
       role="dialog"
       aria-modal="true"
       onMouseDown={(e) => {
@@ -121,7 +126,9 @@ function ModalShell({
           "shadow-[0_25px_50px_-12px_rgba(0,0,0,0.35)] dark:shadow-[0_25px_50px_-12px_rgba(0,0,0,0.55)]",
           "ring-1 ring-black/[0.06] dark:ring-white/10",
           maxWidthClass,
-          "max-h-[min(95vh,960px)]"
+          mobileFullScreen
+            ? "max-sm:h-dvh max-sm:max-w-none max-sm:rounded-none max-sm:border-0 sm:max-h-[min(95dvh,960px)]"
+            : "max-h-[min(95vh,960px)]"
         )}
       >
         <div className="settings-modal-header relative shrink-0 overflow-hidden border-b border-border/50">
@@ -129,7 +136,7 @@ function ModalShell({
           <div
             className={cn("pointer-events-none absolute -right-16 -top-20 size-56 rounded-full blur-3xl", a.blob)}
           />
-          <div className="relative flex items-start justify-between gap-4 px-5 py-5 sm:px-6">
+          <div className={cn("relative flex items-start justify-between gap-4 px-5 py-5 sm:px-6", mobileFullScreen && "max-sm:pt-[max(1rem,env(safe-area-inset-top))]")}>
             <div className="min-w-0 space-y-1">
               <div className="text-lg font-semibold tracking-tight text-foreground">{title}</div>
               {description ? (
@@ -148,7 +155,10 @@ function ModalShell({
             </Button>
           </div>
         </div>
-        <div className="settings-modal-body min-h-0 flex-1 overflow-auto bg-gradient-to-b from-muted/20 to-transparent p-5 sm:p-6">
+        <div className={cn(
+          "settings-modal-body min-h-0 flex-1 overflow-auto bg-gradient-to-b from-muted/20 to-transparent p-5 sm:p-6",
+          mobileFullScreen && "overscroll-contain max-sm:px-3 max-sm:pb-[max(1.25rem,env(safe-area-inset-bottom))]"
+        )}>
           {children}
         </div>
       </div>
@@ -403,6 +413,7 @@ export function SettingsClient({
         description="Creá usuarios para tus empleados y asignales permisos para este comercio."
         onClose={() => setUsersOpen(false)}
         accent="sky"
+        mobileFullScreen
       >
         <UsersManager />
       </ModalShell>

@@ -17,6 +17,7 @@ import {
   CreditCard,
   Settings,
   Wallet,
+  X,
 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -34,7 +35,7 @@ import {
 type Row = {
   user_id: string;
   role: string;
-  permissions?: any;
+  permissions?: Record<string, unknown> | null;
   deleted_at?: string | null;
   email: string | null;
   full_name: string | null;
@@ -43,89 +44,82 @@ type Row = {
 
 const PERM_ICON: Record<
   string,
-  { Icon: React.ComponentType<{ className?: string }>; color: string; bg: string; chip: string }
+  { Icon: React.ComponentType<{ className?: string }>; color: string; bg: string }
 > = {
   dashboard: {
     Icon: LayoutDashboard,
     color: "text-emerald-600",
     bg: "bg-emerald-50 dark:bg-emerald-950/30",
-    chip: "bg-emerald-500/10 text-emerald-600",
   },
   pos: {
     Icon: ShoppingCart,
     color: "text-emerald-600",
     bg: "bg-emerald-50 dark:bg-emerald-950/30",
-    chip: "bg-emerald-500/10 text-emerald-600",
   },
   sales: {
     Icon: Wallet,
     color: "text-sky-600",
     bg: "bg-sky-50 dark:bg-sky-950/30",
-    chip: "bg-sky-500/10 text-sky-600",
   },
   cash: {
     Icon: Wallet,
     color: "text-amber-600",
     bg: "bg-amber-50 dark:bg-amber-950/30",
-    chip: "bg-amber-500/10 text-amber-700",
   },
   inventory: {
     Icon: Boxes,
     color: "text-sky-700",
     bg: "bg-sky-50 dark:bg-sky-950/30",
-    chip: "bg-sky-500/10 text-sky-700",
   },
   products: {
     Icon: Package,
     color: "text-violet-600",
     bg: "bg-violet-50 dark:bg-violet-950/30",
-    chip: "bg-violet-500/10 text-violet-600",
   },
   clientes: {
     Icon: Users,
     color: "text-cyan-700",
     bg: "bg-cyan-50 dark:bg-cyan-950/30",
-    chip: "bg-cyan-500/10 text-cyan-700",
   },
   proveedores: {
     Icon: Users,
     color: "text-amber-700",
     bg: "bg-amber-50 dark:bg-amber-950/30",
-    chip: "bg-amber-500/10 text-amber-700",
   },
   empleados: {
     Icon: Users,
     color: "text-rose-600",
     bg: "bg-rose-50 dark:bg-rose-950/30",
-    chip: "bg-rose-500/10 text-rose-600",
   },
   etiquetas: {
     Icon: Tag,
     color: "text-fuchsia-600",
     bg: "bg-fuchsia-50 dark:bg-fuchsia-950/30",
-    chip: "bg-fuchsia-500/10 text-fuchsia-600",
   },
   reports: {
     Icon: BarChart3,
     color: "text-indigo-600",
     bg: "bg-indigo-50 dark:bg-indigo-950/30",
-    chip: "bg-indigo-500/10 text-indigo-600",
   },
   subscription: {
     Icon: CreditCard,
     color: "text-purple-600",
     bg: "bg-purple-50 dark:bg-purple-950/30",
-    chip: "bg-purple-500/10 text-purple-600",
   },
   settings: {
     Icon: Settings,
     color: "text-slate-600",
     bg: "bg-slate-50 dark:bg-slate-950/30",
-    chip: "bg-slate-500/10 text-slate-700",
   },
 };
 
-function PermissionCheckboxGrid({
+const SPECIAL_PERMISSIONS = [
+  ["sales_void", "Anular ventas", "Desde el historial de ventas."],
+  ["products_edit_price", "Editar precios", "Desde la edición de productos."],
+  ["products_edit_stock", "Editar stock", "Permite ajustar el stock manualmente."],
+] as const;
+
+function PermissionEditor({
   values,
   onToggle,
 }: {
@@ -133,50 +127,115 @@ function PermissionCheckboxGrid({
   onToggle: (key: string, checked: boolean) => void;
 }) {
   return (
-    <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
-      {EMPLOYEE_PERMISSION_OPTIONS.map((it) => {
-        const active = Boolean(values[it.key]);
-        const meta = PERM_ICON[it.key] ?? {
-          Icon: LayoutDashboard,
-          color: "text-muted-foreground",
-          bg: "bg-muted/40",
-          chip: "bg-muted text-muted-foreground",
-        };
-        const Icon = meta.Icon;
-        return (
-          <label
-            key={it.key}
-            className={cn(
-              "flex cursor-pointer items-start gap-2 rounded-xl border px-3 py-2.5 text-sm shadow-sm transition",
-              active
-                ? `${meta.bg} ${meta.color} border-transparent`
-                : "border-[var(--pos-border)] bg-background hover:bg-[var(--pos-surface-2)]"
-            )}
-          >
-            <input
-              type="checkbox"
-              className="mt-0.5 size-4 shrink-0 accent-[var(--pos-accent)]"
-              checked={active}
-              onChange={(e) => onToggle(it.key, e.target.checked)}
-            />
-            <span className="min-w-0 space-y-1">
-              <span className="flex items-center gap-1.5">
-                <Icon className={cn("size-3.5", active ? "" : "text-muted-foreground")} />
-                <span className="truncate font-medium leading-snug">{it.label}</span>
-              </span>
-              <span
+    <div className="grid gap-5">
+      <fieldset className="grid min-w-0 gap-2">
+        <legend className="font-semibold">Pantallas visibles</legend>
+        <p className="text-sm text-muted-foreground">Elegí las secciones del menú que puede abrir el empleado.</p>
+        <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+          {EMPLOYEE_PERMISSION_OPTIONS.map(({ key, label }) => {
+            const active = Boolean(values[key]);
+            const { Icon, color, bg } = PERM_ICON[key];
+            return (
+              <label
+                key={key}
                 className={cn(
-                  "inline-flex rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide",
-                  active ? meta.chip : "bg-muted text-muted-foreground"
+                  "flex min-h-12 cursor-pointer items-center gap-3 rounded-xl border px-3 py-2 text-sm font-medium",
+                  active ? cn(bg, "border-[var(--pos-accent)]") : "border-[var(--pos-border)] bg-background"
                 )}
               >
-                Solo ver
+                <Icon aria-hidden="true" className={cn("size-4 shrink-0", active ? color : "text-muted-foreground")} />
+                <span className="min-w-0 flex-1">{label}</span>
+                <input
+                  type="checkbox"
+                  className="size-5 shrink-0 accent-[var(--pos-accent)]"
+                  checked={active}
+                  onChange={(event) => onToggle(key, event.target.checked)}
+                />
+              </label>
+            );
+          })}
+        </div>
+      </fieldset>
+
+      <fieldset className="grid min-w-0 gap-2">
+        <legend className="font-semibold">Acciones especiales</legend>
+        <p className="text-sm text-muted-foreground">Habilitá estas acciones solo si el empleado las necesita.</p>
+        <div className="grid gap-2 sm:grid-cols-2">
+          {SPECIAL_PERMISSIONS.map(([key, label, description]) => (
+            <label key={key} className="flex min-h-12 cursor-pointer items-center gap-3 rounded-xl border bg-background px-3 py-2">
+              <span className="min-w-0 flex-1">
+                <span className="block text-sm font-medium">{label}</span>
+                <span className="block text-xs text-muted-foreground">{description}</span>
               </span>
-            </span>
-          </label>
-        );
-      })}
+              <input
+                type="checkbox"
+                className="size-5 shrink-0 accent-[var(--pos-accent)]"
+                checked={Boolean(values[key])}
+                onChange={(event) => onToggle(key, event.target.checked)}
+              />
+            </label>
+          ))}
+        </div>
+      </fieldset>
     </div>
+  );
+}
+
+function UserSettingsDialog({
+  title,
+  description,
+  onClose,
+  busy = false,
+  children,
+  footer,
+}: {
+  title: string;
+  description?: string;
+  onClose: () => void;
+  busy?: boolean;
+  children: React.ReactNode;
+  footer: React.ReactNode;
+}) {
+  const dialog = React.useRef<HTMLDialogElement>(null);
+  const heading = React.useRef<HTMLHeadingElement>(null);
+  const titleId = React.useId();
+  const descriptionId = React.useId();
+
+  React.useEffect(() => {
+    const element = dialog.current;
+    if (element && !element.open) element.showModal();
+    heading.current?.focus();
+  }, []);
+
+  return (
+    <dialog
+      ref={dialog}
+      aria-labelledby={titleId}
+      aria-describedby={description ? descriptionId : undefined}
+      onCancel={(event) => {
+        event.preventDefault();
+        if (!busy) onClose();
+      }}
+      className="settings-modal-surface fixed inset-0 m-auto h-dvh max-h-none w-full max-w-none overflow-hidden border-0 bg-card p-0 text-foreground backdrop:bg-black/60 sm:h-fit sm:max-h-[90dvh] sm:w-[calc(100%-2rem)] sm:max-w-3xl sm:rounded-2xl sm:border sm:shadow-xl"
+    >
+      <div className="flex max-h-[100dvh] min-h-full flex-col sm:max-h-[90dvh] sm:min-h-0">
+        <header className="settings-modal-header flex shrink-0 items-start justify-between gap-3 border-b px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-3 sm:px-6">
+          <div className="min-w-0">
+            <h2 id={titleId} ref={heading} tabIndex={-1} className="text-lg font-semibold outline-none">{title}</h2>
+            {description && <p id={descriptionId} className="break-words text-sm text-muted-foreground">{description}</p>}
+          </div>
+          <Button type="button" variant="ghost" size="icon" className="size-11 shrink-0" onClick={onClose} disabled={busy} aria-label="Cerrar">
+            <X aria-hidden="true" className="size-5" />
+          </Button>
+        </header>
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 sm:p-6">
+          {children}
+        </div>
+        <footer className="shrink-0 border-t bg-card px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-6">
+          {footer}
+        </footer>
+      </div>
+    </dialog>
   );
 }
 
@@ -198,19 +257,19 @@ export function UsersManager() {
   const [removing, setRemoving] = React.useState<Row | null>(null);
   const [deleteAuth, setDeleteAuth] = React.useState(false);
 
-  const [permOpen, setPermOpen] = React.useState(false);
+  const [permissionDraft, setPermissionDraft] = React.useState<Record<string, boolean> | null>(null);
   const [perm, setPerm] = React.useState<Record<string, boolean>>(() => defaultEmployeePermissions());
 
   const refresh = React.useCallback(() => {
     startTransition(async () => {
       await upsertMyProfile();
       const res = await listBusinessUsers();
-      if ((res as any).error) {
-        toast.error("No se pudieron cargar los usuarios", { description: String((res as any).error) });
+      if ("error" in res) {
+        toast.error("No se pudieron cargar los usuarios", { description: res.error });
         return;
       }
-      setCurrentUserId(String((res as any).currentUserId ?? "") || null);
-      setRows(((res as any).users ?? []) as Row[]);
+      setCurrentUserId(res.currentUserId);
+      setRows(res.users);
     });
   }, []);
 
@@ -218,14 +277,20 @@ export function UsersManager() {
     refresh();
   }, [refresh]);
 
-  const onCreate = (formData: FormData) => {
+  const onCreate = (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (submitting) return;
+    const form = event.currentTarget;
+    const formData = new FormData(form);
     formData.set("permissions", JSON.stringify({ ...defaultEmployeePermissions(), ...perm }));
     startSubmitTransition(async () => {
       const res = await createBusinessUser(formData);
-      if ((res as any).error) {
-        toast.error("No se pudo crear el usuario", { description: String((res as any).error) });
+      if ("error" in res) {
+        toast.error("No se pudo crear el usuario", { description: res.error });
         return;
       }
+      form.reset();
+      setPerm(defaultEmployeePermissions());
       toast.success("Usuario creado");
       refresh();
     });
@@ -236,7 +301,7 @@ export function UsersManager() {
     setEditName(r.full_name ?? "");
     setEditRole(r.role);
     setEditAvatar(r.avatar ?? "");
-    setEditPerm(normalizePermissionsFromStorage((r.permissions ?? {}) as Record<string, unknown>));
+    setEditPerm(normalizePermissionsFromStorage(r.permissions));
     setEditOpen(true);
   };
 
@@ -250,8 +315,8 @@ export function UsersManager() {
       fd.set("avatar", editAvatar);
       fd.set("permissions", JSON.stringify({ ...defaultEmployeePermissions(), ...editPerm }));
       const res = await updateBusinessUser(fd);
-      if ((res as any).error) {
-        toast.error("No se pudo actualizar", { description: String((res as any).error) });
+      if ("error" in res) {
+        toast.error("No se pudo actualizar", { description: res.error });
         return;
       }
       toast.success("Usuario actualizado");
@@ -274,8 +339,8 @@ export function UsersManager() {
       fd.set("user_id", removing.user_id);
       fd.set("delete_auth", deleteAuth ? "1" : "0");
       const res = await removeBusinessUser(fd);
-      if ((res as any).error) {
-        toast.error("No se pudo eliminar", { description: String((res as any).error) });
+      if ("error" in res) {
+        toast.error("No se pudo eliminar", { description: res.error });
         return;
       }
       toast.success(deleteAuth ? "Usuario eliminado" : "Usuario desactivado");
@@ -290,8 +355,8 @@ export function UsersManager() {
       const fd = new FormData();
       fd.set("user_id", r.user_id);
       const res = await restoreBusinessUser(fd);
-      if ((res as any).error) {
-        toast.error("No se pudo restaurar", { description: String((res as any).error) });
+      if ("error" in res) {
+        toast.error("No se pudo restaurar", { description: res.error });
         return;
       }
       toast.success("Usuario restaurado");
@@ -307,7 +372,7 @@ export function UsersManager() {
   return (
     <div className="grid gap-5">
       <div className="rounded-xl border bg-card p-4">
-        <div className="mb-3 flex items-center justify-between gap-3">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
           <div>
             <div className="text-sm font-semibold tracking-tight">Empleados</div>
             <div className="text-xs text-muted-foreground">Usuarios con acceso a este comercio.</div>
@@ -332,9 +397,9 @@ export function UsersManager() {
         {visibleRows.length === 0 ? (
           <div className="text-sm text-muted-foreground">No hay usuarios cargados.</div>
         ) : (
-          <div className="overflow-hidden rounded-lg border">
-            <table className="w-full text-sm">
-              <thead className="bg-muted/50">
+          <div className="overflow-x-auto rounded-lg border">
+            <table className="w-full text-sm max-sm:[&_tbody]:grid max-sm:[&_tbody]:gap-2 max-sm:[&_tbody]:p-2">
+              <thead className="bg-muted/50 max-sm:sr-only">
                 <tr>
                   <th className="px-3 py-2 text-left text-xs font-semibold text-muted-foreground">Nombre</th>
                   <th className="px-3 py-2 text-left text-xs font-semibold text-muted-foreground">Email</th>
@@ -344,16 +409,16 @@ export function UsersManager() {
               </thead>
               <tbody>
                 {visibleRows.map((r) => (
-                  <tr key={r.user_id} className="border-t">
+                  <tr key={r.user_id} className="border-t max-sm:grid max-sm:rounded-lg max-sm:border max-sm:bg-background">
                     <td className="px-3 py-2">
                       <div className="font-medium">{r.full_name || "—"}</div>
                       <div className="text-[11px] text-muted-foreground">{r.user_id.slice(0, 8)}…</div>
                     </td>
-                    <td className="px-3 py-2">{r.email || "—"}</td>
+                    <td className="break-all px-3 py-2 max-sm:pt-0 max-sm:text-muted-foreground">{r.email || "—"}</td>
                     <td className="px-3 py-2">
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="inline-flex rounded-md border bg-background px-2 py-1 text-xs font-medium">
-                          {r.role}
+                          {r.role === "owner" ? "Dueño" : r.role === "member" ? "Empleado" : r.role}
                         </span>
                         {r.deleted_at ? (
                           <span className="inline-flex rounded-md border border-rose-200 bg-rose-50 px-2 py-1 text-xs font-medium text-rose-700">
@@ -367,17 +432,19 @@ export function UsersManager() {
                         <Button
                           type="button"
                           variant="outline"
-                          className="h-8 px-2"
+                          className="h-11 px-3 sm:h-8 sm:px-2"
+                          aria-label="Editar usuario"
                           onClick={() => openEdit(r)}
                           disabled={submitting || r.user_id === currentUserId || !!r.deleted_at}
                         >
-                          <Pencil className="size-4" />
+                          <Pencil aria-hidden="true" className="size-4" />
+                          <span className="sm:hidden">Editar</span>
                         </Button>
                         {r.deleted_at ? (
                           <Button
                             type="button"
                             variant="outline"
-                            className="h-8 px-3"
+                            className="h-11 px-3 sm:h-8"
                             onClick={() => restore(r)}
                             disabled={submitting || r.role === "owner"}
                           >
@@ -387,11 +454,12 @@ export function UsersManager() {
                           <Button
                             type="button"
                             variant="outline"
-                            className="h-8 px-2 text-rose-600"
+                            className="h-11 px-3 text-rose-600 sm:h-8 sm:px-2"
+                            aria-label="Quitar acceso"
                             onClick={() => openRemove(r)}
                             disabled={submitting || r.role === "owner" || r.user_id === currentUserId}
                           >
-                            <Trash2 className="size-4" />
+                            <Trash2 aria-hidden="true" className="size-4" />
                           </Button>
                         )}
                       </div>
@@ -415,11 +483,11 @@ export function UsersManager() {
           </div>
         </div>
 
-        <form action={onCreate} className="grid gap-3">
+        <form onSubmit={onCreate} className="grid gap-3 max-sm:[&_input]:min-h-11 max-sm:[&_select]:min-h-11">
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="grid gap-1.5">
               <Label htmlFor="full_name">Nombre</Label>
-              <Input id="full_name" name="full_name" placeholder="Juan Pérez" />
+              <Input id="full_name" name="full_name" autoComplete="name" placeholder="Juan Pérez" />
             </div>
             <div className="grid gap-1.5">
               <Label htmlFor="role">Rol</Label>
@@ -447,25 +515,25 @@ export function UsersManager() {
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="grid gap-1.5">
               <Label htmlFor="email">Email</Label>
-              <Input id="email" name="email" type="email" placeholder="empleado@correo.com" required />
+              <Input id="email" name="email" type="email" autoComplete="email" placeholder="empleado@correo.com" required />
             </div>
             <div className="grid gap-1.5">
               <Label htmlFor="password">Contraseña</Label>
-              <Input id="password" name="password" type="password" placeholder="Mínimo 6 caracteres" required />
+              <Input id="password" name="password" type="password" autoComplete="new-password" minLength={6} placeholder="Mínimo 6 caracteres" required />
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-muted/30 p-3">
+          <div className="grid gap-3 rounded-lg border bg-muted/30 p-3 sm:flex sm:items-center sm:justify-between">
             <div className="text-xs text-muted-foreground">
               Permisos del empleado: <span className="font-medium text-foreground">{Object.entries(perm).filter(([, v]) => v).length}</span> habilitados
             </div>
-            <Button type="button" variant="outline" className="h-9" onClick={() => setPermOpen(true)}>
+            <Button type="button" variant="outline" className="min-h-11 w-full sm:w-auto" onClick={() => setPermissionDraft(perm)}>
               Configurar permisos
             </Button>
           </div>
 
           <div className="flex justify-end">
-            <Button type="submit" disabled={submitting}>
+            <Button type="submit" className="min-h-11 w-full sm:w-auto" disabled={submitting}>
               {submitting ? "Creando..." : "Crear usuario"}
             </Button>
           </div>
@@ -476,242 +544,85 @@ export function UsersManager() {
         </form>
       </div>
 
-      {permOpen ? (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
-          role="dialog"
-          aria-modal="true"
-          onMouseDown={(e) => {
-            if (e.target === e.currentTarget) setPermOpen(false);
-          }}
+      {permissionDraft && (
+        <UserSettingsDialog
+          title="Roles y permisos"
+          description="Configurá el acceso del empleado antes de crear su usuario."
+          onClose={() => setPermissionDraft(null)}
+          footer={
+            <Button
+              type="button"
+              className="min-h-11 w-full"
+              onClick={() => {
+                setPerm(permissionDraft);
+                setPermissionDraft(null);
+              }}
+            >
+              Aplicar permisos
+            </Button>
+          }
         >
-          <div className="settings-modal-surface flex max-h-[95vh] w-full max-w-5xl flex-col overflow-hidden rounded-2xl border bg-card shadow-xl">
-            <div className="settings-modal-header flex shrink-0 items-start justify-between gap-3 border-b px-5 py-4">
-              <div>
-                <div className="text-sm font-semibold tracking-tight">Permisos del empleado</div>
-                <div className="text-xs text-muted-foreground">Elegí qué pantallas puede ver (grilla en 4 columnas en pantallas anchas).</div>
-              </div>
-              <Button type="button" variant="outline" className="h-9 shrink-0" onClick={() => setPermOpen(false)}>
-                Listo
+          <PermissionEditor
+            values={permissionDraft}
+            onToggle={(key, checked) => setPermissionDraft((draft) => ({ ...draft, [key]: checked }))}
+          />
+        </UserSettingsDialog>
+      )}
+
+      {editOpen && editing && (
+        <UserSettingsDialog
+          title="Editar usuario"
+          description={editing.email ?? undefined}
+          onClose={() => setEditOpen(false)}
+          busy={submitting}
+          footer={
+            <div className="flex items-center gap-2 sm:justify-end">
+              <Button type="button" variant="outline" className="min-h-11" onClick={() => setEditOpen(false)} disabled={submitting}>
+                Cancelar
+              </Button>
+              <Button type="button" className="min-h-11 flex-1 sm:flex-none" onClick={submitEdit} disabled={submitting}>
+                {submitting ? "Guardando..." : "Guardar cambios"}
               </Button>
             </div>
-            <div className="min-h-0 flex-1 overflow-y-auto p-5">
-              <div className="space-y-4">
-                    <div>
-                  <div className="text-xs font-medium text-muted-foreground">Pantallas visibles</div>
-                  <p className="mb-2 text-[11px] text-muted-foreground">
-                    Tildá qué secciones del menú puede abrir este empleado. Estos permisos solo dan acceso de{" "}
-                    <span className="font-semibold">lectura básica</span>.
-                  </p>
-                  <PermissionCheckboxGrid
-                    values={perm}
-                    onToggle={(key, checked) => setPerm((p) => ({ ...p, [key]: checked }))}
-                  />
-                </div>
-
-                <div className="rounded-xl border border-dashed border-[var(--pos-border)] bg-muted/30 p-3">
-                  <div className="text-xs font-semibold text-muted-foreground">Configuraciones especiales</div>
-                  <p className="mt-1 text-[11px] text-muted-foreground">
-                    Acá definís si además de ver la pantalla puede hacer acciones sensibles.{" "}
-                    <span className="font-semibold">Si no está tildado, esa acción queda bloqueada.</span>
-                  </p>
-                  <div className="mt-2 grid gap-2 text-xs sm:grid-cols-2">
-                    <label className="flex cursor-pointer items-center gap-2 rounded-lg border bg-background px-3 py-2">
-                      <input
-                        type="checkbox"
-                        className="size-4 shrink-0 accent-[var(--pos-accent)]"
-                        checked={Boolean(perm.sales_void)}
-                        onChange={(e) => setPerm((p) => ({ ...p, sales_void: e.target.checked }))}
-                      />
-                      <span className="min-w-0">
-                        <span className="font-medium text-foreground">Puede anular ventas</span>
-                        <span className="mt-0.5 block text-[11px] text-muted-foreground">
-                          Controla el acceso al botón &quot;Anular&quot; en el historial de ventas.
-                        </span>
-                      </span>
-                    </label>
-
-                    <label className="flex cursor-pointer items-center gap-2 rounded-lg border bg-background px-3 py-2">
-                      <input
-                        type="checkbox"
-                        className="size-4 shrink-0 accent-[var(--pos-accent)]"
-                        checked={Boolean(perm.products_edit_price)}
-                        onChange={(e) => setPerm((p) => ({ ...p, products_edit_price: e.target.checked }))}
-                      />
-                      <span className="min-w-0">
-                        <span className="font-medium text-foreground">Puede editar precios</span>
-                        <span className="mt-0.5 block text-[11px] text-muted-foreground">
-                          Si está desactivado, el precio queda solo de lectura en la edición de productos.
-                        </span>
-                      </span>
-                    </label>
-
-                    <label className="flex cursor-pointer items-center gap-2 rounded-lg border bg-background px-3 py-2">
-                      <input
-                        type="checkbox"
-                        className="size-4 shrink-0 accent-[var(--pos-accent)]"
-                        checked={Boolean(perm.products_edit_stock)}
-                        onChange={(e) => setPerm((p) => ({ ...p, products_edit_stock: e.target.checked }))}
-                      />
-                      <span className="min-w-0">
-                        <span className="font-medium text-foreground">Puede editar stock</span>
-                        <span className="mt-0.5 block text-[11px] text-muted-foreground">
-                          Si está desactivado, el stock manual de productos queda bloqueado.
-                        </span>
-                      </span>
-                    </label>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      ) : null}
-
-      {editOpen && editing ? (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
-          role="dialog"
-          aria-modal="true"
-          onMouseDown={(e) => {
-            if (e.target === e.currentTarget) setEditOpen(false);
-          }}
+          }
         >
-          <div className="settings-modal-surface flex max-h-[95vh] w-full max-w-5xl flex-col overflow-hidden rounded-2xl border bg-card shadow-xl">
-            <div className="settings-modal-header flex shrink-0 items-start justify-between gap-3 border-b px-5 py-4">
-              <div>
-                <div className="text-sm font-semibold tracking-tight">Editar usuario</div>
-                <div className="text-xs text-muted-foreground">{editing.email ?? editing.user_id.slice(0, 8) + "…"}</div>
-              </div>
-              <Button type="button" variant="outline" className="h-9 shrink-0" onClick={() => setEditOpen(false)}>
-                Cerrar
-              </Button>
+          <div className="mb-5 grid gap-3 sm:grid-cols-2">
+            <div className="grid gap-1.5 sm:col-span-2">
+              <Label htmlFor="edit_full_name">Nombre</Label>
+              <Input id="edit_full_name" className="min-h-11 sm:min-h-0" value={editName} onChange={(e) => setEditName(e.target.value)} />
             </div>
-            <div className="min-h-0 flex-1 overflow-y-auto p-5">
-              <div className="grid gap-1.5">
-                <Label htmlFor="edit_full_name">Nombre</Label>
-                <Input id="edit_full_name" value={editName} onChange={(e) => setEditName(e.target.value)} />
-              </div>
-              <div className="mt-3 grid gap-1.5 sm:grid-cols-2 sm:gap-4">
-                <div className="grid gap-1.5">
-                  <Label htmlFor="edit_role">Rol</Label>
-                  <select
-                    id="edit_role"
-                    value={editRole}
-                    onChange={(e) => setEditRole(e.target.value)}
-                    className="h-10 rounded-md border border-input bg-transparent px-3 text-sm"
-                  >
-                    <option value="member">Empleado</option>
-                    <option value="owner">Dueño</option>
-                  </select>
-                </div>
-                <div className="grid gap-1.5">
-                  <Label htmlFor="edit_avatar">Avatar</Label>
-                  <select
-                    id="edit_avatar"
-                    value={editAvatar}
-                    onChange={(e) => setEditAvatar(e.target.value)}
-                    className="h-10 rounded-md border border-input bg-transparent px-3 text-sm"
-                  >
-                    <option value="">Sin avatar</option>
-                    <option value="male">Hombre</option>
-                    <option value="female">Mujer</option>
-                  </select>
-                </div>
-              </div>
-
-              <div className="mt-5 grid gap-3">
-                <div className="space-y-3">
-                  <div className="text-xs font-medium text-muted-foreground">
-                    Permisos (pantallas y acciones dentro de cada una)
-                  </div>
-                  <PermissionCheckboxGrid
-                    values={editPerm}
-                    onToggle={(key, checked) =>
-                      setEditPerm((p) => ({ ...defaultEmployeePermissions(), ...(p ?? {}), [key]: checked }))
-                    }
-                  />
-
-                  <div className="rounded-xl border border-dashed border-[var(--pos-border)] bg-muted/30 p-3 text-xs">
-                    <div className="font-semibold text-muted-foreground">Acciones especiales</div>
-                    <div className="mt-2 grid gap-2 sm:grid-cols-3">
-                      <label className="flex cursor-pointer items-center gap-2 rounded-lg border bg-background px-3 py-2">
-                        <input
-                          type="checkbox"
-                          className="size-4 shrink-0 accent-[var(--pos-accent)]"
-                          checked={Boolean(editPerm.sales_void)}
-                          onChange={(e) =>
-                            setEditPerm((p) => ({
-                              ...defaultEmployeePermissions(),
-                              ...(p ?? {}),
-                              sales_void: e.target.checked,
-                            }))
-                          }
-                        />
-                        <span className="min-w-0">
-                          <span className="font-medium text-foreground">Puede anular ventas</span>
-                        </span>
-                      </label>
-
-                      <label className="flex cursor-pointer items-center gap-2 rounded-lg border bg-background px-3 py-2">
-                        <input
-                          type="checkbox"
-                          className="size-4 shrink-0 accent-[var(--pos-accent)]"
-                          checked={Boolean(editPerm.products_edit_price)}
-                          onChange={(e) =>
-                            setEditPerm((p) => ({
-                              ...defaultEmployeePermissions(),
-                              ...(p ?? {}),
-                              products_edit_price: e.target.checked,
-                            }))
-                          }
-                        />
-                        <span className="min-w-0">
-                          <span className="font-medium text-foreground">Puede editar precios</span>
-                        </span>
-                      </label>
-
-                      <label className="flex cursor-pointer items-center gap-2 rounded-lg border bg-background px-3 py-2">
-                        <input
-                          type="checkbox"
-                          className="size-4 shrink-0 accent-[var(--pos-accent)]"
-                          checked={Boolean(editPerm.products_edit_stock)}
-                          onChange={(e) =>
-                            setEditPerm((p) => ({
-                              ...defaultEmployeePermissions(),
-                              ...(p ?? {}),
-                              products_edit_stock: e.target.checked,
-                            }))
-                          }
-                        />
-                        <span className="min-w-0">
-                          <span className="font-medium text-foreground">Puede editar stock</span>
-                        </span>
-                      </label>
-                    </div>
-                    <div className="mt-2 text-[11px] text-muted-foreground">
-                      Si una acción no está tildada, ese empleado no puede realizarla aunque tenga acceso a la pantalla.
-                    </div>
-                  </div>
-                </div>
-              </div>
+            <div className="grid gap-1.5">
+              <Label htmlFor="edit_role">Rol</Label>
+              <select
+                id="edit_role"
+                value={editRole}
+                onChange={(e) => setEditRole(e.target.value)}
+                className="min-h-11 rounded-md border border-input bg-transparent px-3 text-sm"
+              >
+                <option value="member">Empleado</option>
+                <option value="owner">Dueño</option>
+              </select>
             </div>
-            <div className="flex shrink-0 items-center justify-between gap-3 border-t border-[var(--pos-border)] bg-[var(--pos-surface)] px-5 py-4 text-xs text-muted-foreground">
-              <div>
-                {Object.entries(editPerm).filter(([, v]) => v).length} permisos activos
-              </div>
-              <div className="flex gap-2">
-                <Button type="button" variant="outline" onClick={() => setEditOpen(false)} disabled={submitting}>
-                  Cancelar
-                </Button>
-                <Button type="button" onClick={submitEdit} disabled={submitting}>
-                  {submitting ? "Guardando..." : "Guardar cambios"}
-                </Button>
-              </div>
+            <div className="grid gap-1.5">
+              <Label htmlFor="edit_avatar">Avatar</Label>
+              <select
+                id="edit_avatar"
+                value={editAvatar}
+                onChange={(e) => setEditAvatar(e.target.value)}
+                className="min-h-11 rounded-md border border-input bg-transparent px-3 text-sm"
+              >
+                <option value="">Sin avatar</option>
+                <option value="male">Hombre</option>
+                <option value="female">Mujer</option>
+              </select>
             </div>
           </div>
-        </div>
-      ) : null}
+          <PermissionEditor
+            values={editPerm}
+            onToggle={(key, checked) => setEditPerm((current) => ({ ...current, [key]: checked }))}
+          />
+        </UserSettingsDialog>
+      )}
 
       {removeOpen && removing ? (
         <div
