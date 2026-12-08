@@ -739,7 +739,10 @@ export function ProductsClient({
           size: String(row.talle ?? "").trim() || null, color: String(row.color ?? "").trim() || null,
         }));
       if (!rows.length) throw new Error("No se encontraron filas en la hoja Productos.");
-      const result = await importProducts(rows);
+      const result = await importProducts(rows).catch(() => {
+        throw new Error("El servidor no pudo completar la importación. Revisá si se agregaron productos antes de volver a intentar.");
+      });
+      if (result.error) throw new Error(result.error);
       toast.success(`${result.imported} productos importados`);
       setImportOpen(false); setImportFile(null); router.refresh();
     } catch (error) {

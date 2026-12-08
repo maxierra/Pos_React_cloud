@@ -299,9 +299,9 @@ export type ProductImportRow = {
 async function importProductsImpl(rows: ProductImportRow[]) {
   const cookieStore = await cookies();
   const businessId = getActiveBusinessId(cookieStore);
-  if (!businessId) throw new Error("missing_active_business_id");
-  if (!Array.isArray(rows) || rows.length === 0) throw new Error("No hay productos para importar.");
-  if (rows.length > 5000) throw new Error("Podés importar hasta 5.000 productos por archivo.");
+  if (!businessId) return { error: "Seleccioná un comercio antes de importar." };
+  if (!Array.isArray(rows) || rows.length === 0) return { error: "No hay productos para importar." };
+  if (rows.length > 5000) return { error: "Podés importar hasta 5.000 productos por archivo." };
 
   const normalizedRows = rows.map((row, index) => {
     const name = String(row?.name ?? "").trim();
@@ -341,11 +341,11 @@ async function importProductsImpl(rows: ProductImportRow[]) {
 
   const barcodes = normalizedRows.map((row) => row.barcode).filter((value): value is string => Boolean(value));
   const duplicateBarcode = barcodes.find((barcode, index) => barcodes.indexOf(barcode) !== index);
-  if (duplicateBarcode) throw new Error(`El código de barras ${duplicateBarcode} está repetido en el archivo.`);
+  if (duplicateBarcode) return { error: `El código de barras ${duplicateBarcode} está repetido en el archivo.` };
 
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
-  if (!user) throw new Error("unauthorized");
+  if (!user) return { error: "Volvé a iniciar sesión para importar productos." };
   const { data: membership, error: membershipError } = await supabase
     .from("memberships")
     .select("role,permissions")
@@ -355,22 +355,26 @@ async function importProductsImpl(rows: ProductImportRow[]) {
     .maybeSingle();
   if (membershipError) throw new Error(membershipError.message);
   const typedMembership = membership as MembershipRow | null;
-  if (!typedMembership) throw new Error("forbidden");
+  if (!typedMembership) return { error: "No tenés acceso a este comercio." };
   if (typedMembership.role !== "owner") {
     const permissions = typedMembership.permissions ?? {};
-    if (permissions.products_edit_price !== true) throw new Error("forbidden_edit_price");
-    if (permissions.products_edit_stock !== true) throw new Error("forbidden_edit_stock");
+    if (permissions.products_edit_price !== true || permissions.products_edit_stock !== true) {
+      return { error: "Para importar productos necesitás permisos para editar precios y stock." };
+    }
   }
 
-  if (barcodes.length > 0) {
+  // PostgREST sends the filter in the URL. Batch the lookups, then insert all rows together.
+  const lookupBatchSize = 100;
+  for (let start = 0; start < barcodes.length; start += lookupBatchSize) {
     const { data: existingProducts, error: lookupError } = await supabase
       .from("products")
       .select("barcode")
       .eq("business_id", businessId)
-      .in("barcode", barcodes);
+      .in("barcode", barcodes.slice(start, start + lookupBatchSize))
+      .limit(1);
     if (lookupError) throw new Error(lookupError.message);
     const existingBarcode = existingProducts?.find((product) => product.barcode)?.barcode;
-    if (existingBarcode) throw new Error(`El código de barras ${existingBarcode} ya existe en este comercio.`);
+    if (existingBarcode) return { error: `El código de barras ${existingBarcode} ya existe en este comercio.` };
   }
 
   const { error } = await supabase.from("products").insert(normalizedRows);
