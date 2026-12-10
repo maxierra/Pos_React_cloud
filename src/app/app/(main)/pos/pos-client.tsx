@@ -2127,8 +2127,8 @@ export function PosClient({
         items={cart.items}
         business={business}
         pending={pending}
-        defaultMethod={selectedPaymentMethod === "mixed" ? defaultPaymentMethod : selectedPaymentMethod}
-        preselectedMethod={selectedPaymentMethod}
+        defaultMethod={showSalonView || selectedPaymentMethod === "mixed" ? defaultPaymentMethod : selectedPaymentMethod}
+        preselectedMethod={showSalonView ? undefined : selectedPaymentMethod}
         paymentMethodConfig={paymentMethodConfig}
         customers={posCustomers}
         mercadoPagoQrReady={mercadoPagoQrReady}

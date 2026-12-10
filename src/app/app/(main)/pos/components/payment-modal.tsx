@@ -1187,7 +1187,7 @@ export function PaymentModal({
                 ) : null}
 
                 {!preselectedMethod ? <div className="grid gap-2">
-                  <div className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">Método rápido</div>
+                  <div className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">Elegí el medio de pago</div>
                   <div
                     className={cn(
                       "grid gap-2",
@@ -1204,7 +1204,11 @@ export function PaymentModal({
                         type="button"
                         variant="outline"
                         className={cn(methodButtonClass(r.method_code as PaymentMethod, method === r.method_code))}
-                        onClick={() => setMethod(r.method_code as PaymentMethod)}
+                        aria-pressed={!mixed && method === r.method_code}
+                        onClick={() => {
+                          setMixed(false);
+                          setMethod(r.method_code as PaymentMethod);
+                        }}
                       >
                         <PaymentMethodGlyph iconKey={r.icon_key} iconUrl={r.icon_url} />
                         <span className="line-clamp-2 text-center leading-tight">{r.label}</span>
