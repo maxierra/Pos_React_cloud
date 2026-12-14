@@ -10,6 +10,7 @@ import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
 import type { StoreProduct } from "@/lib/store-products";
 import { formatStorePrice } from "@/lib/store-products";
+import { LicenseInstallments } from "@/components/license-installments";
 import { startStoreCheckout } from "@/app/comprar/actions";
 import { BUSINESS_TYPES, businessTypeLabel } from "@/lib/business-types";
 import { readMetaCookie, trackMetaCustomEvent, trackMetaEvent } from "@/components/analytics/meta-pixel";
@@ -76,7 +77,7 @@ export function ComprarForm({ product, deliveryType = "shipping" }: Props) {
       toast.error("Ingresá tu teléfono o WhatsApp.");
       return;
     }
-    if (!businessName) {
+    if (!isSoftware && !businessName) {
       toast.error("Ingresá el nombre de tu negocio.");
       return;
     }
@@ -194,7 +195,8 @@ export function ComprarForm({ product, deliveryType = "shipping" }: Props) {
             placeholder="11 1234-5678"
           />
         </div>
-        <div className={cn("grid gap-1.5", !isSoftware && "sm:col-span-2")}>
+        {!isSoftware && <>
+        <div className="grid gap-1.5 sm:col-span-2">
           <Label htmlFor="businessName">Nombre del negocio</Label>
           <Input
             id="businessName"
@@ -223,6 +225,7 @@ export function ComprarForm({ product, deliveryType = "shipping" }: Props) {
             ))}
           </select>
         </div>
+        </>}
       </div>
 
       {product.includes_hardware ? (
@@ -278,6 +281,7 @@ export function ComprarForm({ product, deliveryType = "shipping" }: Props) {
         </fieldset>
       ) : null}
 
+      {isSoftware && <LicenseInstallments price={product.price_ars} />}
       <Button type="submit" size="lg" disabled={pending} className={cn("w-full", isSoftware && styles.payButton)}>
         {pending ? (
           <>

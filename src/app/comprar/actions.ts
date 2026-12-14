@@ -94,7 +94,7 @@ export async function startStoreCheckout(
     return { error: "Ingresá tu teléfono o WhatsApp." };
   }
 
-  const businessName = input.businessName.trim();
+  const businessName = input.businessName.trim() || (product.sku === "software_lifetime" ? customerName : "");
   if (!businessName) {
     return { error: "Ingresá el nombre de tu negocio." };
   }

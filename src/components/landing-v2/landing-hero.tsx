@@ -1,9 +1,10 @@
-import { landingConfig } from "@/lib/landing-config";
-import { formatStorePrice } from "@/lib/store-products";
-import { ArrowRight, ChartNoAxesCombined, Check, FileText, Monitor, Package, QrCode } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
+import { ArrowRight, Monitor, PlayCircle, ShieldCheck } from "lucide-react";
+import { landingConfig } from "@/lib/landing-config";
+import { formatStorePrice } from "@/lib/store-products";
 import { DemoDownloadLink } from "./demo-download-link";
+import { LicenseInstallments } from "@/components/license-installments";
 
 export type LandingHeroProps = {
   softwarePrice?: number;
@@ -12,78 +13,35 @@ export type LandingHeroProps = {
 
 export function LandingHero({ softwarePrice, canDownloadDemo }: LandingHeroProps) {
   return (
-    <section className="lp-hero lp-offers" id="top">
-      <div className="lp-wrap">
-        <div className="lp-offer-layout">
-          <div className="lp-offers-heading">
-            <p className="lp-offer-brand">Tienda<span>360</span></p>
-            <h1>Tu comercio,<br /> en control.</h1>
-            <p className="lp-lead">Vendé, controlá tu stock y facturá con ARCA desde tu PC.</p>
-            <div className="lp-offer-media">
-              <Image
-                src="/banner/Tienda360_ Pantalla de ventas integral.png"
-                alt="Pantalla de ventas de Tienda360 con catálogo, cobros y vista previa del ticket"
-                width={1536}
-                height={1024}
-                sizes="(max-width: 760px) 94vw, (max-width: 1280px) 51vw, 650px"
-                preload
-              />
-            </div>
+    <section className="win-hero" id="top">
+      <div className="lp-wrap win-layout">
+        <div className="win-copy">
+          <p className="win-eyebrow"><Monitor size={17} /> Punto de venta para Windows</p>
+          <h1>Vendé más rápido.<br /><em>Dejá las planillas.</em></h1>
+          <p className="win-lead">Escaneá productos, cobrá con QR, tarjeta o efectivo y facturá con ARCA. Cada venta actualiza tu stock y tu caja.</p>
+          <div id="precio">
+            {softwarePrice !== undefined && <div className="win-price">
+              <strong>{formatStorePrice(softwarePrice)}</strong>
+              <span>ARS · Precio total<br />Sin abono mensual</span>
+            </div>}
+            {softwarePrice !== undefined && <LicenseInstallments price={softwarePrice} />}
+            <p className="win-included">Licencia de por vida para 1 PC · Instalación y capacitación incluidas</p>
           </div>
-
-          <div className="lp-offer-grid" id="precio">
-            {softwarePrice !== undefined && (
-              <article className="lp-offer lp-offer-software">
-                <h2>Licencia definitiva</h2>
-                <div className="lp-offer-price"><strong>{formatStorePrice(softwarePrice)}</strong><span>ARS</span></div>
-                <ul>
-                  <li><Check aria-hidden="true" />Pago único · Sin abonos mensuales</li>
-                  <li><Check aria-hidden="true" />Para 1 PC con Windows</li>
-                  <li><Check aria-hidden="true" />Instalación, capacitación y soporte remoto</li>
-                </ul>
-                <div className="lp-offer-actions">
-                  <Link className="lp-button" href="/comprar/software_lifetime">Comprar licencia <ArrowRight aria-hidden="true" /></Link>
-                </div>
-                <div className="lp-offer-payment-note">
-                  <strong>Pagás con Mercado Pago</strong>
-                  <p>Cuando el pago se acredite, vas a ver tus datos de acceso y el botón para descargar Tienda360 Full. En tu PC con Windows, instalalo con un clic desde Microsoft Store.</p>
-                </div>
-              </article>
-            )}
-
-            <article className="lp-offer lp-offer-demo" id="demo">
-              <h2>3 días gratis</h2>
-              {!canDownloadDemo && (
-                <div className="lp-offer-device-notice">
-                  <Monitor aria-hidden="true" />
-                  <p>
-                    <strong>Descarga solo para PC con Windows</strong>
-                    <span>Abrí esta misma página en tu PC con Windows 10 u 11 y tocá <b>Descargar demo</b>.</span>
-                  </p>
-                </div>
-              )}
-              <ul>
-                <li><Check aria-hidden="true" />Windows 10 y 11 · Sin tarjeta</li>
-                <li><Check aria-hidden="true" />Conservá tus datos al activar la licencia</li>
-              </ul>
-              <div className="lp-demo-access-box">
-                <p>Acceso a la demo</p>
-                <dl>
-                  <div><dt>Usuario</dt><dd>{landingConfig.demoUser}</dd></div>
-                  <div><dt>Clave</dt><dd>{landingConfig.demoPassword}</dd></div>
-                </dl>
-              </div>
-              {canDownloadDemo && <div className="lp-offer-actions"><DemoDownloadLink /></div>}
-            </article>
+          <div className="win-actions">
+            {softwarePrice !== undefined && <Link className="win-action win-buy" href="/comprar/software_lifetime">Comprar ahora <ArrowRight size={18} /></Link>}
+            <DemoDownloadLink canDownload={canDownloadDemo} />
           </div>
+          <p className="win-safe"><ShieldCheck size={17} /> Mercado Pago · Instalación desde Microsoft Store</p>
         </div>
-
-        <ul className="lp-offer-benefits" aria-label="Funciones incluidas">
-          <li><Package aria-hidden="true" />350.000 productos precargados</li>
-          <li><FileText aria-hidden="true" />Facturación ARCA</li>
-          <li><QrCode aria-hidden="true" />Cobros con QR</li>
-          <li><ChartNoAxesCombined aria-hidden="true" />Stock y caja diaria</li>
-        </ul>
+        <div className="win-preview">
+          <Image src="/banner/Tienda360_ Pantalla de ventas integral.png" width={1536} height={1024} sizes="(max-width: 920px) 94vw, 620px" preload alt="Venta en Tienda360 con catálogo, medios de cobro y ticket" />
+          <a href="#presentacion"><PlayCircle size={23} /> Ver Tienda360 en funcionamiento</a>
+        </div>
+        <div id="demo" className="win-demo">
+          <div><strong>Probalo 3 días gratis</strong><p>Sin tarjeta. Conservá tus datos cuando actives la licencia.</p></div>
+          {canDownloadDemo ? <div className="win-login">Usuario <b>{landingConfig.demoUser}</b> Clave <b>{landingConfig.demoPassword}</b></div>
+            : <p>Pedí la demo desde acá. Te ayudamos a instalarla en tu PC con Windows 10 u 11.</p>}
+        </div>
       </div>
     </section>
   );

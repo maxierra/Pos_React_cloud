@@ -1,0 +1,60 @@
+.lp .lp-header { background: #042c27; color: white; border-color: #ffffff20 }
+.lp .lp-nav .lp-button { background: #ffe09a; color: #14291f!important; border: 0 }
+.lp .lp-nav nav a:hover { color: #8bf8c8 }
+.lp :is(#precio,#demo,#sistema,#presentacion) { scroll-margin-top: 90px }
+.win-hero { background: radial-gradient(ellipse at 86% 25%,#106b56 0,transparent 52%),linear-gradient(135deg,#032e28,#031b19); color: #fff; padding: clamp(38px,5vw,78px) 0 32px }
+.win-layout { display:grid; grid-template-columns: 1fr 1.16fr; align-items:center; gap:38px }
+.win-layout > * { min-width:0 }
+.win-eyebrow,.win-safe,.win-preview a,.win-price,.win-actions,.win-demo,.win-login,.win-tabs,.win-tabs button {display:flex;align-items:center;gap:10px}
+.win-eyebrow { font-weight:700; color:#a6f6d5; font-size:14px }
+.lp .win-copy h1 { font: 700 clamp(42px,4.55vw,66px)/1.02 Georgia,serif; letter-spacing:-.045em; margin:20px 0; color:white }
+.win-copy h1 em {color:#a2f2cb}
+.win-lead {color:#e3f4ee; font-size:clamp(17px,1.45vw,20px); line-height:1.5; max-width:490px}
+.win-price { margin:24px 0 6px; gap:18px; flex-wrap:wrap }
+.win-price strong { font-size:clamp(37px,4vw,55px); letter-spacing:-.045em; line-height:1.1 }
+.win-price span {font-size:14px;line-height:1.45;color:#ffdf91;font-weight:700}
+.win-included,.win-safe {font-size:14px;line-height:1.55;color:#c4ddd6}
+.win-actions {margin:24px 0 14px}
+.lp .win-action { display:inline-flex; align-items:center; justify-content:center; gap:7px; font-size:15px; font-weight:800; min-height:56px; padding:10px 14px; border-radius:13px; border:1px solid #f8d38b; flex:1; position:relative; overflow:hidden; cursor:pointer; transition:transform .22s,box-shadow .22s }
+.lp .win-buy {background:linear-gradient(120deg,#ffedb4,#ffc053);color:#202717;box-shadow:0 5px 24px #fdc14626}
+.lp .win-trial {background:#083f34;color:#ffe29d}
+.win-action::after {content:"";position:absolute; inset:-30% auto -30% -65%;width:42%;transform:skewX(-25deg);background:linear-gradient(90deg,transparent,#ffffff70,transparent);animation:win-sweep 4s infinite;pointer-events:none}
+@keyframes win-sweep {0%{left:-65%}45%,100%{left:135%}}
+.lp .win-action:hover {transform:translateY(-3px);box-shadow:0 5px 20px #fac15650}
+.win-preview img {width:100%;height:auto;border-radius:18px;border:1px solid #b9ffdf70;box-shadow:0 28px 60px #001a1680}
+.win-preview a {justify-content:center;margin-top:22px;font-weight:700;color:#fff}
+.win-demo {grid-column:1/-1;justify-content:space-between;border-top:1px solid #ffffff38;padding-top:24px;gap:20px}
+.win-demo strong {font-size:22px}
+.win-demo p {font-size:15px;color:#d0ebe0;max-width:490px}
+.win-login {flex-wrap:wrap;font-size:14px}
+.win-login b {font:700 21px monospace;color:#ffb7b4;background:#511f25;border:1px solid #dd8789;padding:5px 10px;border-radius:8px}
+.win-system {text-align:center}
+.win-tabs {justify-content:center;flex-wrap:wrap;margin:28px 0 16px}
+.lp .win-tabs button {border:1px solid #b5c9bc;padding:12px 21px;border-radius:12px;font-weight:700;cursor:pointer;justify-content:center}
+.win-tabs button[aria-pressed=true]{background:#06463a;color:white}
+.win-system :is(img,iframe){display:block;margin:24px auto 0;width:min(100%,890px);height:auto;border-radius:16px;box-shadow:0 16px 44px #092d231a}
+.win-system iframe{aspect-ratio:16/9}
+.lp .win-actions dialog {margin:auto;max-height:90dvh;overflow:auto;width:min(500px,94vw);color:#102f25;background:#fff}
+.lp .win-actions dialog h2 {font-size:27px;padding-right:35px;color:#102f25}
+@media(max-width:920px){
+  .win-layout{grid-template-columns:1fr;gap:28px}
+  .win-copy,.win-preview{width:min(100%,630px);margin:auto}
+  .win-demo{align-items:flex-start;flex-direction:column}
+}
+@media(max-width:700px){
+  .lp:has(.win-hero){padding-bottom:82px}
+  .win-actions {position:fixed;z-index:80;inset:auto 0 0;margin:0;background:#042c27;padding:10px 10px calc(10px + env(safe-area-inset-bottom));gap:8px}
+  .lp .win-action {font-size:13px;line-height:1.15;padding:8px 6px;min-height:50px}
+  .lp .win-action svg {display:none}
+  .lp .lp-whatsapp-float{bottom:calc(82px + env(safe-area-inset-bottom));z-index:70}
+  .win-safe {margin-top:15px;font-size:12px}
+  .win-price {gap:10px}
+  .win-price span {font-size:12px}
+  .win-tabs {display:grid;grid-template-columns:1fr 1fr}
+  .win-preview a {font-size:15px}
+  .win-login b {font-size:17px}
+}
+@media(prefers-reduced-motion:reduce){.win-action::after{animation:none}}
+.win-trust {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:26px;list-style:none;padding:0;margin-top:24px}
+.win-trust li {border-top:2px solid #269575;padding-top:18px;line-height:1.55}
+.win-trust strong {display:block;font-size:19px;margin-bottom:8px}

@@ -106,7 +106,8 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
-  if (!canDownloadWindowsDemo(request.headers)) {
+  const contactOnly = request.nextUrl.searchParams.get("intent") === "contact";
+  if (!contactOnly && !canDownloadWindowsDemo(request.headers)) {
     return NextResponse.json({ error: "Abrí esta página desde una PC con Windows para descargar la demo." }, { status: 400 });
   }
 
@@ -116,8 +117,11 @@ export async function POST(request: NextRequest) {
   }
 
   const { fullName, phone, locality, pcStatus, contactConsent } = parsed.data;
+  if (contactOnly && !contactConsent) {
+    return NextResponse.json({ error: "Autorizá el contacto para solicitar la demo." }, { status: 400 });
+  }
   const requestedLocation = request.nextUrl.searchParams.get("location") ?? "hero";
-  const source = LOCATIONS.has(requestedLocation) ? requestedLocation : "hero";
+  const source = contactOnly ? "mobile_share" : LOCATIONS.has(requestedLocation) ? requestedLocation : "hero";
   try {
     const { error } = await createAdminClient().from("download_events").insert({
       asset_key: MICROSOFT_DEMO_ASSET_KEY,
@@ -133,6 +137,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "No pudimos registrar la descarga. Probá nuevamente en unos minutos." }, { status: 503 });
   }
 
+  if (contactOnly) return NextResponse.json({ requested: true });
   const location = await recordClick(request);
   return NextResponse.json({ downloadUrl: `${MICROSOFT_INSTALLER_URL}&cid=tienda360_landing_${location}` });
 }

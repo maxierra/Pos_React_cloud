@@ -7,7 +7,7 @@ export function ContactSection() {
         <div className="lp-wrap lp-contact-grid">
           <div>
             <h2>¿Tenés dudas sobre Tienda360?</h2>
-            <p>Contanos qué necesitás para tu comercio. El soporte técnico atiende de lunes a viernes de 9 a 18 h.</p>
+            <p>Contanos qué necesitás para tu comercio. El soporte técnico atiende de lunes a sábado de 10 a 18 h.</p>
           </div>
           <ContactForm />
         </div>

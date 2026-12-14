@@ -45,7 +45,7 @@ export default async function ComprarSkuPage({ params, searchParams }: Props) {
             </div>
             <div className={styles.price}>
               <p><strong>{formatStorePrice(product.price_ars)}</strong> <span>ARS</span></p>
-              <p>Pago único</p>
+              <p>Precio total · Un pago o hasta 3 cuotas sin interés con tarjetas habilitadas</p>
             </div>
 
             <section className={styles.steps} aria-labelledby="payment-next-steps">
